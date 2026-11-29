@@ -629,6 +629,44 @@
             </div>
           </div>
 
+          <!-- MANAJEMEN PENGGUNA (KHUSUS ADMIN) -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm flex items-center">
+                <i class="fa-solid fa-users-gear mr-2 text-blue-600"></i>Manajemen Pengguna & Keamanan Sandi
+              </h3>
+              <p class="text-xs text-slate-500">Tambah akun petugas/admin, atur jabatan & hak akses, atau hash seluruh kata sandi dengan SHA-256.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="amankanSemuaSandiUI()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition">
+                <i class="fa-solid fa-shield-halved mr-1.5"></i>Hash Semua Sandi (SHA-256)
+              </button>
+              <button type="button" onclick="openModalPengguna()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition">
+                <i class="fa-solid fa-user-plus mr-1.5"></i>Tambah Pengguna
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-3">NIP / Username</th>
+                  <th class="p-3">Nama</th>
+                  <th class="p-3">Jabatan</th>
+                  <th class="p-3">Role</th>
+                  <th class="p-3 text-center">Status Sandi</th>
+                  <th class="p-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tblBodyPengguna" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat daftar pengguna...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+          
           <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
             <h3 class="font-bold text-rose-600 text-sm flex items-center"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Reset Database</h3>
             <p class="text-xs text-slate-600">Mengosongkan seluruh data Siswa, Transaksi Masuk, dan Transaksi Keluar. Data Pengguna dan Pengaturan tidak dihapus.</p>
@@ -871,6 +909,51 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL TAMBAH / EDIT PENGGUNA ==================== -->
+  <div id="modalPengguna" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 id="modalPenggunaTitle" class="font-bold text-base text-slate-800">Tambah Pengguna</h3>
+        <button type="button" onclick="closeModalPengguna()" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="formPengguna" onsubmit="handleSavePengguna(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="penggunaMode" value="add">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">NIP / Username *</label>
+          <input type="text" id="fUsrNip" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Nama Lengkap *</label>
+          <input type="text" id="fUsrNama" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Jabatan</label>
+            <input type="text" id="fUsrJabatan" placeholder="Contoh: Bendahara Komite" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Role *</label>
+            <select id="fUsrRole" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+              <option value="User">User (Petugas)</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label id="lblUsrPassword" class="block font-semibold text-slate-600 mb-1">Kata Sandi *</label>
+          <input type="password" id="fUsrPassword" required minlength="4" placeholder="Minimal 4 karakter" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          <p id="hintUsrPassword" class="text-[10px] text-slate-400 mt-1">Kata sandi otomatis di-hash SHA-256 saat disimpan.</p>
+        </div>
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeModalPengguna()" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 font-semibold">Batal</button>
+          <button type="submit" id="btnSavePengguna" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     // ============================================================
     // KONFIGURASI BACKEND APPS SCRIPT
@@ -1094,9 +1177,11 @@
       if (tabId === "dataSiswa" && isAdmin) loadDataSiswa();
       if (tabId === "rekapitulasi") loadLaporanData();
       if (tabId === "cetakKartu" && isAdmin) loadCetakKartuPelajar();
-      if (tabId === "pengaturan" && isAdmin) loadProfilSekolah();
-    }
-
+      if (tabId === "pengaturan" && isAdmin) {
+        loadProfilSekolah();
+        loadDataPengguna();
+      }
+      
     // ============================================================
     // DASHBOARD & GRAFIK
     // ============================================================
@@ -2096,6 +2181,157 @@
         </div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
       popup.document.close();
     }
+
+      // ============================================================
+    // MANAJEMEN PENGGUNA (KHUSUS ADMIN)
+    // ============================================================
+    let daftarPenggunaCache = [];
+
+    async function loadDataPengguna() {
+      const tbody = document.getElementById("tblBodyPengguna");
+      if (!tbody) return;
+      try {
+        const res = await apiCall("getPengguna");
+        if (!res || res.status !== "success") {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM((res && res.message) || "Gagal memuat pengguna.")}</td></tr>`;
+          return;
+        }
+        daftarPenggunaCache = res.data || [];
+        renderTabelPengguna(daftarPenggunaCache);
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderTabelPengguna(list) {
+      const tbody = document.getElementById("tblBodyPengguna");
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data pengguna.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(u => {
+        const nip = teksAmanSIMAKOM(u.nip);
+        const badgeHash = u.isHashed
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>SHA-256</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold"><i class="fa-solid fa-unlock mr-1"></i>Teks Biasa</span>';
+        const badgeRole = u.role === "Admin"
+          ? '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">Admin</span>'
+          : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">User</span>';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-semibold text-slate-700">${nip}</td>
+            <td class="p-3 font-bold">${teksAmanSIMAKOM(u.nama)}</td>
+            <td class="p-3">${teksAmanSIMAKOM(u.jabatan || "-")}</td>
+            <td class="p-3">${badgeRole}</td>
+            <td class="p-3 text-center">${badgeHash}</td>
+            <td class="p-3 text-center whitespace-nowrap space-x-2">
+              <button type="button" onclick="openModalPengguna('${nip}')" class="text-blue-600 hover:text-blue-800" title="Edit / Ganti Sandi">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" onclick="deletePenggunaUI('${nip}')" class="text-red-500 hover:text-red-700" title="Hapus pengguna">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function openModalPengguna(nipEdit = null) {
+      const modal = document.getElementById("modalPengguna");
+      const title = document.getElementById("modalPenggunaTitle");
+      const modeInput = document.getElementById("penggunaMode");
+      const nipInput = document.getElementById("fUsrNip");
+      const pwdInput = document.getElementById("fUsrPassword");
+      const lblPwd = document.getElementById("lblUsrPassword");
+      const hintPwd = document.getElementById("hintUsrPassword");
+
+      document.getElementById("formPengguna").reset();
+
+      if (nipEdit) {
+        const usr = daftarPenggunaCache.find(u => String(u.nip) === String(nipEdit));
+        if (!usr) return showToast("Data pengguna tidak ditemukan.", "error");
+        modeInput.value = "edit";
+        title.innerText = "Edit Pengguna";
+        nipInput.value = usr.nip;
+        nipInput.readOnly = true;
+        nipInput.classList.add("bg-slate-200");
+        document.getElementById("fUsrNama").value = usr.nama || "";
+        document.getElementById("fUsrJabatan").value = usr.jabatan || "";
+        document.getElementById("fUsrRole").value = usr.role || "User";
+        pwdInput.required = false;
+        lblPwd.innerText = "Kata Sandi Baru (Opsional)";
+        hintPwd.innerText = "Kosongkan jika tidak ingin mengubah kata sandi saat ini.";
+      } else {
+        modeInput.value = "add";
+        title.innerText = "Tambah Pengguna Baru";
+        nipInput.readOnly = false;
+        nipInput.classList.remove("bg-slate-200");
+        pwdInput.required = true;
+        lblPwd.innerText = "Kata Sandi *";
+        hintPwd.innerText = "Kata sandi otomatis di-hash SHA-256 saat disimpan.";
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function closeModalPengguna() {
+      document.getElementById("modalPengguna").classList.add("hidden");
+    }
+
+    async function handleSavePengguna(e) {
+      e.preventDefault();
+      const mode = document.getElementById("penggunaMode").value;
+      const payload = {
+        nip: document.getElementById("fUsrNip").value.trim(),
+        nama: document.getElementById("fUsrNama").value.trim(),
+        jabatan: document.getElementById("fUsrJabatan").value.trim(),
+        role: document.getElementById("fUsrRole").value,
+        password: document.getElementById("fUsrPassword").value
+      };
+
+      const btn = document.getElementById("btnSavePengguna");
+      btn.disabled = true;
+      try {
+        const action = mode === "edit" ? "updatePengguna" : "addPengguna";
+        const res = await apiCall(action, payload);
+        if (res && res.status === "success") {
+          showToast(res.message, "success");
+          closeModalPengguna();
+          loadDataPengguna();
+        } else {
+          showToast((res && res.message) || "Gagal menyimpan pengguna.", "error");
+        }
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deletePenggunaUI(nip) {
+      if (!(await appConfirm(`Hapus akun pengguna "${nip}"?`))) return;
+      try {
+        const res = await apiCall("deletePengguna", { nip });
+        showToast(res.message, res.status === "success" ? "success" : "error");
+        if (res && res.status === "success") loadDataPengguna();
+      } catch (err) {
+        showToast("Gagal menghapus pengguna: " + err.message, "error");
+      }
+    }
+
+    async function amankanSemuaSandiUI() {
+      if (!(await appConfirm("Ubah semua kata sandi teks biasa di sheet Pengguna menjadi hash SHA-256? Pengguna tetap login dengan kata sandi mereka."))) return;
+      try {
+        const res = await apiCall("hashSemuaPassword");
+        showToast(res.message, res.status === "success" ? "success" : "error", 4000);
+        if (res && res.status === "success") loadDataPengguna();
+      } catch (err) {
+        showToast("Gagal mengamankan sandi: " + err.message, "error");
+      }
+    }
+      
   </script>
 </body>
 </html>
