@@ -4,154 +4,134 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SIMAKOM — Sistem Manajemen Administrasi Keuangan Komite</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <!-- SheetJS -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- HTML5-QRCode untuk Scanner Kamera Langsung -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <!-- QRCode Generator Lokal (tanpa bergantung API luar saat cetak kartu) -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     @media print {
-      body * { visibility: hidden !important; }
-      #sec-cetakKartu, #sec-cetakKartu * { visibility: visible !important; }
-      #sec-cetakKartu { position: absolute; left: 0; top: 0; width: 100%; }
       .no-print { display: none !important; }
+      body { background: #fff !important; }
       .kartu-pelajar { break-inside: avoid; page-break-inside: avoid; }
     }
-
-    /* NOTIFIKASI & KONFIRMASI */
     #appToast {
-      position: fixed; top: 20px; right: 20px; z-index: 99999;
-      width: min(380px, calc(100% - 40px)); padding: 14px 18px;
-      border-radius: 12px; color: #fff; display: flex; align-items: center; gap: 12px;
-      box-shadow: 0 8px 25px rgba(0,0,0,.22); opacity: 0; transform: translateY(-15px);
-      pointer-events: none; transition: all .25s ease; font-size: 13px;
+      position: fixed; right: 20px; bottom: 20px; z-index: 9999;
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 18px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+      transform: translateY(120%); opacity: 0; transition: all 0.25s ease;
     }
-    #appToast.show { opacity: 1; transform: translateY(0); }
-    #appToast.success { background: #15803d; }
+    #appToast.show { transform: translateY(0); opacity: 1; }
+    #appToast.success { background: #059669; }
     #appToast.error { background: #dc2626; }
     #appToast.warning { background: #d97706; }
     #appToast.info { background: #2563eb; }
 
     #appConfirmModal {
-      display: none; position: fixed; inset: 0; z-index: 100000;
-      background: rgba(15, 23, 42, .62); align-items: center; justify-content: center; padding: 20px;
+      position: fixed; inset: 0; z-index: 9998; background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px;
     }
     #appConfirmModal.show { display: flex; }
     #appConfirmModal .confirm-box {
-      background: #fff; width: 100%; max-width: 400px; border-radius: 16px;
-      padding: 24px; box-shadow: 0 15px 40px rgba(0,0,0,.25);
+      background: #fff; border-radius: 16px; max-width: 420px; width: 100%; padding: 24px;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
     }
 
-    #qrReader video { border-radius: 12px; width: 100% !important; }
-    #qrReader { border: none !important; }
-
-    .dashboard-finance > div:first-child {
-      background: linear-gradient(120deg,#fff 0%,#eff6ff 100%);
-      border: 1px solid #dbeafe; border-radius: 18px; padding: 18px 20px;
-    }
-    .dashboard-finance canvas { max-width: 100%; }
-    .nav-btn { border: 1px solid transparent; }
-    .nav-btn:hover { border-color: rgba(148,163,184,.18); }
-
-    /* SIMAKOM LOGIN THEME */
+    /* LOGIN FINTECH THEME */
+    :root { --fin-ink: #102638; }
     #loginView.simakom-login {
-      --fin-navy:#071525; --fin-navy2:#0b2034; --fin-green:#21d6a1;
-      --fin-gold:#d6b779; --fin-ink:#142235;
-      min-height:100vh; display:flex; align-items:center; justify-content:center;
-      padding:34px; color:#fff; background:
-        radial-gradient(ellipse at 14% 14%,rgba(22,190,154,.16),transparent 34%),
-        radial-gradient(ellipse at 84% 86%,rgba(42,115,180,.20),transparent 38%),
-        linear-gradient(135deg,#061321 0%,#0a1d30 48%,#102941 100%);
-      isolation:isolate;
+      display: flex; align-items: center; justify-content: center; padding: 28px;
+      background: radial-gradient(circle at 12% 18%, rgba(45, 212, 191, 0.16), transparent 42%),
+                  radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.14), transparent 45%),
+                  linear-gradient(145deg, #071923 0%, #0d2b3a 52%, #081c28 100%);
     }
-    #loginView .login-orb {position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none;z-index:-1}
-    #loginView .login-orb-one {width:440px;height:440px;top:-250px;right:8%;border:1px solid rgba(62,220,179,.13);box-shadow:0 0 0 42px rgba(62,220,179,.025),0 0 0 90px rgba(62,220,179,.018)}
-    #loginView .login-orb-two {width:360px;height:360px;bottom:-250px;left:5%;border:1px solid rgba(214,183,121,.14);box-shadow:0 0 0 45px rgba(214,183,121,.025)}
-    #loginView .login-shell {width:min(1120px,100%);min-height:670px;display:grid;grid-template-columns:1.08fr .92fr;border:1px solid rgba(255,255,255,.12);border-radius:30px;overflow:hidden;background:rgba(10,27,44,.76);box-shadow:0 35px 100px rgba(0,0,0,.42);backdrop-filter:blur(18px)}
-    #loginView .login-showcase {position:relative;overflow:hidden;padding:38px 42px 30px;background:linear-gradient(145deg,rgba(10,35,53,.98),rgba(7,24,40,.97));display:flex;flex-direction:column;justify-content:space-between}
-    #loginView .showcase-top,#loginView .showcase-brand {display:flex;align-items:center}
-    #loginView .showcase-top {justify-content:space-between;gap:12px}
-    #loginView .showcase-brand {gap:11px;font-size:15px;font-weight:900;letter-spacing:.19em}
-    #loginView .brand-mark {width:37px;height:37px;border-radius:12px;display:grid;place-items:center;color:#06251f;background:linear-gradient(135deg,#5af0c4,#b8f3d8);box-shadow:0 8px 25px rgba(33,214,161,.22)}
-    #loginView .secure-pill {font-size:9px;letter-spacing:.13em;font-weight:800;color:#9ed9c8;border:1px solid rgba(82,211,172,.25);background:rgba(33,214,161,.07);border-radius:99px;padding:9px 12px;white-space:nowrap}
-    #loginView .secure-pill i {margin-right:6px}
-    #loginView .showcase-copy {position:relative;z-index:2;margin-top:46px}
-    #loginView .eyebrow {font-size:9px;letter-spacing:.23em;color:#75dabb;font-weight:800;display:flex;align-items:center;gap:9px}
-    #loginView .eyebrow span {width:22px;height:2px;background:#36d9aa;box-shadow:0 0 12px #36d9aa}
-    #loginView .showcase-copy h1 {font-size:clamp(32px,3.5vw,46px);line-height:1.13;letter-spacing:-.045em;font-weight:850;margin:18px 0 14px;color:#f6fbff}
-    #loginView .showcase-copy h1 em {font-style:normal;color:#62e1bd}
-    #loginView .showcase-copy p {max-width:390px;color:#9db2c2;font-size:13px;line-height:1.8;margin:0}
-    #loginView .finance-visual {height:255px;position:relative;margin:12px 0 8px}
-    #loginView .visual-glow {position:absolute;width:300px;height:200px;left:50%;top:25px;transform:translateX(-50%);background:rgba(29,194,151,.12);filter:blur(55px);border-radius:50%}
-    #loginView .visual-grid {position:absolute;inset:0;opacity:.16;background-image:linear-gradient(rgba(125,198,187,.24) 1px,transparent 1px),linear-gradient(90deg,rgba(125,198,187,.24) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,transparent,black 20%,black 80%,transparent)}
-    #loginView .chart-card {position:absolute;left:50%;top:20px;transform:translateX(-50%) rotate(-2deg);width:min(370px,80%);padding:18px 20px 14px;border-radius:17px;border:1px solid rgba(164,222,210,.19);background:linear-gradient(145deg,rgba(28,57,72,.94),rgba(12,35,51,.96));box-shadow:0 22px 55px rgba(0,0,0,.36)}
-    #loginView .chart-card-head {display:flex;justify-content:space-between;align-items:center}
-    #loginView .chart-card-head div {display:flex;flex-direction:column;gap:4px}
-    #loginView .chart-kicker {font-size:8px;letter-spacing:.18em;color:#82b9ad;font-weight:800}
-    #loginView .chart-card-head strong {font-size:13px;color:#e9f6f3}
-    #loginView .chart-icon {width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#5be0b8;background:rgba(44,208,159,.12)}
-    #loginView .chart-placeholder {height:115px;display:flex;gap:12px;padding-top:15px}
-    #loginView .chart-y-labels {display:flex;flex-direction:column;justify-content:space-between;color:#71918e;font-size:7px;padding-bottom:3px}
-    #loginView .chart-bars {height:100%;flex:1;display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid rgba(177,221,211,.2);background:repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(177,221,211,.10) 31px)}
-    #loginView .chart-bars i {flex:1;display:block;min-width:7px;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,#67e8c2,rgba(31,175,143,.25))}
-    #loginView .chart-legend {display:flex;justify-content:space-between;gap:8px;margin-top:10px;color:#789b9a;font-size:8px}
-    #loginView .chart-legend span:first-child {display:flex;align-items:center;gap:6px}
-    #loginView .chart-legend i {width:6px;height:6px;border-radius:50%;background:#5ce0b7}
-    #loginView .float-chip {position:absolute;z-index:3;display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:12px;background:rgba(17,47,62,.94);border:1px solid rgba(147,213,196,.18);box-shadow:0 12px 30px rgba(0,0,0,.25)}
-    #loginView .chip-left {left:0;top:42px} #loginView .chip-right {right:0;bottom:20px}
-    #loginView .chip-icon {width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:rgba(47,205,158,.13);color:#63e3bd;font-size:12px}
-    #loginView .float-chip span:last-child {display:flex;flex-direction:column;gap:3px}
-    #loginView .float-chip small {font-size:7px;letter-spacing:.15em;color:#80b9aa;font-weight:800}
-    #loginView .float-chip b {font-size:9px;color:#e5f4ef;white-space:nowrap}
-    #loginView .showcase-bottom {display:flex;align-items:center;gap:12px;position:relative;z-index:2}
-    #loginView .trust-icon {width:34px;height:34px;display:grid;place-items:center;border-radius:11px;color:#75e1bd;background:rgba(33,214,161,.1);border:1px solid rgba(33,214,161,.18)}
-    #loginView .showcase-bottom div:last-child {display:flex;flex-direction:column;gap:3px}
-    #loginView .showcase-bottom strong {font-size:10px;color:#dcece8}
-    #loginView .showcase-bottom span {font-size:9px;color:#829eaa}
-    #loginView .showcase-decoration {position:absolute;right:27px;bottom:24px;font-size:8px;letter-spacing:.17em;color:rgba(157,190,190,.28);font-weight:800}
-    #loginView .showcase-decoration span {color:#4bd6ad}
-    #loginView .login-form-panel {background:linear-gradient(155deg,#f8fbfc 0%,#edf3f5 100%);color:var(--fin-ink);display:flex;align-items:center;justify-content:center;padding:44px 48px}
-    #loginView .login-form-inner {width:100%;max-width:365px}
-    #loginView .login-logo-wrap {display:flex;justify-content:center;margin-bottom:22px}
-    #loginView .login-logo {width:76px;height:76px;padding:8px;border-radius:22px;background:#fff;border:1px solid #e1e9eb;box-shadow:0 12px 28px rgba(17,51,64,.09);display:flex;align-items:center;justify-content:center}
-    #loginView .login-logo img {width:100%;height:100%;object-fit:contain}
-    #loginView .logo-fallback {width:100%;height:100%;align-items:center;justify-content:center;color:#138b70;font-size:32px}
-    #loginView .login-heading {text-align:center;margin-bottom:30px}
-    #loginView .login-overline {font-size:9px;letter-spacing:.25em;color:#159b79;font-weight:900}
-    #loginView .login-heading h2 {font-size:28px;line-height:1.2;font-weight:850;letter-spacing:-.04em;color:#102638;margin:8px 0 8px}
-    #loginView .login-heading p {font-size:12px;line-height:1.7;color:#72818c;margin:0}
-    #loginView .simakom-login-form {display:flex;flex-direction:column;gap:18px}
-    #loginView .login-field label {display:block;font-size:9px;letter-spacing:.15em;font-weight:900;color:#506371;margin:0 0 8px 2px}
-    #loginView .login-input-wrap {height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;border:1px solid #dce5e8;border-radius:13px;background:#fff;transition:all .2s}
-    #loginView .login-input-wrap:focus-within {border-color:#27b991;box-shadow:0 0 0 4px rgba(39,185,145,.12)}
-    #loginView .login-input-wrap>i {width:16px;text-align:center;color:#159b79;font-size:14px}
-    #loginView .login-input-wrap input {width:100%;min-width:0;border:0;outline:0;background:transparent;color:#183244;font-size:13px;font-weight:600}
-    #loginView .simakom-login-button {height:52px;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px;border:0;border-radius:13px;color:#06271f;background:linear-gradient(105deg,#4ce0b3,#20b88f 58%,#159a7c);font-size:13px;font-weight:900;letter-spacing:.03em;box-shadow:0 12px 24px rgba(25,174,134,.24);transition:all .2s;cursor:pointer}
-    #loginView .simakom-login-button:hover {transform:translateY(-2px);box-shadow:0 16px 28px rgba(25,174,134,.31)}
-    #loginView .simakom-login-button:disabled {opacity:.65;cursor:not-allowed;transform:none}
-    #loginView .login-help {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;color:#87959d;font-size:10px}
-    #loginView .login-help i {color:#159b79}
-    #loginView .login-copyright {display:flex;flex-direction:column;gap:6px;text-align:center;border-top:1px solid #dfe7e9;margin-top:28px;padding-top:16px;color:#9aa6ac;font-size:9px}
+    #loginView .login-orb { position: absolute; border-radius: 999px; filter: blur(60px); pointer-events: none; }
+    #loginView .login-orb-one { width: 320px; height: 320px; top: -90px; left: -70px; background: rgba(45, 212, 191, 0.18); }
+    #loginView .login-orb-two { width: 340px; height: 340px; bottom: -110px; right: -80px; background: rgba(14, 165, 233, 0.18); }
+    #loginView .login-shell {
+      position: relative; z-index: 2; width: 100%; max-width: 1040px; min-height: 610px;
+      display: grid; grid-template-columns: 1.08fr 0.92fr; border-radius: 28px; overflow: hidden;
+      border: 1px solid rgba(148, 216, 202, 0.16); box-shadow: 0 32px 70px rgba(3, 12, 18, 0.55);
+    }
+    #loginView .login-showcase {
+      position: relative; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 36px; color: #e8f5f1;
+      background: linear-gradient(160deg, #0a2433 0%, #0f3649 58%, #0a2533 100%);
+    }
+    #loginView .showcase-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #loginView .showcase-brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 13px; letter-spacing: .12em; }
+    #loginView .brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(135deg, #47dfb2, #17a080); color: #05261e; }
+    #loginView .secure-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: .12em; color: #8be8cb; background: rgba(45, 212, 191, .1); border: 1px solid rgba(45, 212, 191, .2); }
+    #loginView .showcase-copy { margin-top: 28px; }
+    #loginView .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 9px; font-weight: 800; letter-spacing: .2em; color: #67e2bd; }
+    #loginView .eyebrow span { width: 18px; height: 2px; background: #4cdcb2; border-radius: 2px; }
+    #loginView .showcase-copy h1 { font-size: 36px; line-height: 1.15; font-weight: 900; letter-spacing: -.03em; margin: 12px 0; color: #f3fbf8; }
+    #loginView .showcase-copy h1 em { font-style: normal; color: #5ce0b7; }
+    #loginView .showcase-copy p { font-size: 12px; line-height: 1.7; color: #9ab8c2; max-width: 400px; }
+    #loginView .finance-visual { position: relative; height: 215px; margin: 18px 0; display: flex; align-items: center; justify-content: center; }
+    #loginView .visual-glow { position: absolute; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(71, 223, 178, .22), transparent 68%); }
+    #loginView .chart-card { position: relative; z-index: 2; width: 84%; max-width: 340px; padding: 15px 17px; border-radius: 18px; background: rgba(13, 39, 53, .92); border: 1px solid rgba(147, 213, 196, .18); box-shadow: 0 18px 36px rgba(0, 0, 0, .28); }
+    #loginView .chart-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    #loginView .chart-kicker { display: block; font-size: 8px; letter-spacing: .16em; color: #7dbba9; font-weight: 800; }
+    #loginView .chart-card-head strong { font-size: 12px; color: #eff8f5; }
+    #loginView .chart-icon { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: rgba(71, 223, 178, .15); color: #5ce0b7; font-size: 12px; }
+    #loginView .chart-placeholder { display: flex; gap: 10px; height: 86px; align-items: flex-end; }
+    #loginView .chart-y-labels { display: flex; flex-direction: column; justify-content: space-between; height: 100%; font-size: 8px; color: #6a8e94; }
+    #loginView .chart-bars { flex: 1; height: 100%; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; align-items: end; }
+    #loginView .chart-bars i { display: block; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, #5ce0b7, rgba(31, 175, 143, .25)); }
+    #loginView .chart-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; color: #789b9a; font-size: 8px; }
+    #loginView .chart-legend span:first-child { display: flex; align-items: center; gap: 6px; }
+    #loginView .chart-legend i { width: 6px; height: 6px; border-radius: 50%; background: #5ce0b7; }
+    #loginView .float-chip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; padding: 10px 13px; border-radius: 12px; background: rgba(17, 47, 62, .94); border: 1px solid rgba(147, 213, 196, .18); box-shadow: 0 12px 30px rgba(0, 0, 0, .25); }
+    #loginView .chip-left { left: 0; top: 34px; }
+    #loginView .chip-right { right: 0; bottom: 16px; }
+    #loginView .chip-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: rgba(47, 205, 158, .13); color: #63e3bd; font-size: 12px; }
+    #loginView .float-chip span:last-child { display: flex; flex-direction: column; gap: 3px; }
+    #loginView .float-chip small { font-size: 7px; letter-spacing: .15em; color: #80b9aa; font-weight: 800; }
+    #loginView .float-chip b { font-size: 9px; color: #e5f4ef; white-space: nowrap; }
+    #loginView .showcase-bottom { display: flex; align-items: center; gap: 12px; position: relative; z-index: 2; }
+    #loginView .trust-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: #75e1bd; background: rgba(33, 214, 161, .1); border: 1px solid rgba(33, 214, 161, .18); }
+    #loginView .showcase-bottom div:last-child { display: flex; flex-direction: column; gap: 3px; }
+    #loginView .showcase-bottom strong { font-size: 10px; color: #dcece8; }
+    #loginView .showcase-bottom span { font-size: 9px; color: #829eaa; }
+    #loginView .showcase-decoration { position: absolute; right: 27px; bottom: 24px; font-size: 8px; letter-spacing: .17em; color: rgba(157, 190, 190, .28); font-weight: 800; }
+    #loginView .showcase-decoration span { color: #4bd6ad; }
+    #loginView .login-form-panel { background: linear-gradient(155deg, #f8fbfc 0%, #edf3f5 100%); color: var(--fin-ink); display: flex; align-items: center; justify-content: center; padding: 44px 48px; }
+    #loginView .login-form-inner { width: 100%; max-width: 365px; }
+    #loginView .login-logo-wrap { display: flex; justify-content: center; margin-bottom: 22px; }
+    #loginView .login-logo { width: 76px; height: 76px; padding: 8px; border-radius: 22px; background: #fff; border: 1px solid #e1e9eb; box-shadow: 0 12px 28px rgba(17, 51, 64, .09); display: flex; align-items: center; justify-content: center; }
+    #loginView .login-logo img { width: 100%; height: 100%; object-fit: contain; }
+    #loginView .logo-fallback { width: 100%; height: 100%; align-items: center; justify-content: center; color: #138b70; font-size: 32px; }
+    #loginView .login-heading { text-align: center; margin-bottom: 30px; }
+    #loginView .login-overline { font-size: 9px; letter-spacing: .25em; color: #159b79; font-weight: 900; }
+    #loginView .login-heading h2 { font-size: 28px; line-height: 1.2; font-weight: 850; letter-spacing: -.04em; color: #102638; margin: 8px 0; }
+    #loginView .login-heading p { font-size: 12px; line-height: 1.7; color: #72818c; margin: 0; }
+    #loginView .simakom-login-form { display: flex; flex-direction: column; gap: 18px; }
+    #loginView .login-field label { display: block; font-size: 9px; letter-spacing: .15em; font-weight: 900; color: #506371; margin: 0 0 8px 2px; }
+    #loginView .login-input-wrap { height: 50px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 1px solid #dce5e8; border-radius: 13px; background: #fff; transition: all .2s; }
+    #loginView .login-input-wrap:focus-within { border-color: #27b991; box-shadow: 0 0 0 4px rgba(39, 185, 145, .12); }
+    #loginView .login-input-wrap > i { width: 16px; text-align: center; color: #159b79; font-size: 14px; }
+    #loginView .login-input-wrap input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #183244; font-size: 13px; font-weight: 600; }
+    #loginView .simakom-login-button { height: 52px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 4px; border: 0; border-radius: 13px; color: #06271f; background: linear-gradient(105deg, #4ce0b3, #20b88f 58%, #159a7c); font-size: 13px; font-weight: 900; letter-spacing: .03em; box-shadow: 0 12px 24px rgba(25, 174, 134, .24); transition: all .2s; cursor: pointer; }
+    #loginView .simakom-login-button:hover { transform: translateY(-2px); box-shadow: 0 16px 28px rgba(25, 174, 134, .31); }
+    #loginView .simakom-login-button:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+    #loginView .login-help { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; color: #87959d; font-size: 10px; }
+    #loginView .login-help i { color: #159b79; }
+    #loginView .login-copyright { display: flex; flex-direction: column; gap: 6px; text-align: center; border-top: 1px solid #dfe7e9; margin-top: 28px; padding-top: 16px; color: #9aa6ac; font-size: 9px; }
     @media(max-width:850px) {
-      #loginView.simakom-login {padding:16px;align-items:flex-start}
-      #loginView .login-shell {max-width:520px;min-height:0;grid-template-columns:1fr;border-radius:24px;margin:auto}
-      #loginView .login-showcase {padding:24px;min-height:310px}
-      #loginView .showcase-copy {margin-top:24px}
-      #loginView .showcase-copy h1 {font-size:30px}
-      #loginView .finance-visual {height:185px}
-      #loginView .showcase-decoration {display:none}
-      #loginView .login-form-panel {padding:32px 24px}
+      #loginView.simakom-login { padding: 16px; align-items: flex-start; }
+      #loginView .login-shell { max-width: 520px; min-height: 0; grid-template-columns: 1fr; border-radius: 24px; margin: auto; }
+      #loginView .login-showcase { padding: 24px; min-height: 310px; }
+      #loginView .showcase-copy { margin-top: 24px; }
+      #loginView .showcase-copy h1 { font-size: 30px; }
+      #loginView .finance-visual { height: 185px; }
+      #loginView .showcase-decoration { display: none; }
+      #loginView .login-form-panel { padding: 32px 24px; }
     }
-    #loginView.simakom-login.hidden { display:none !important; }
-    #mainApp.hidden { display:none !important; }
+    #loginView.simakom-login.hidden { display: none !important; }
+    #mainApp.hidden { display: none !important; }
   </style>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 antialiased">
@@ -178,7 +158,6 @@
 
         <div class="finance-visual" aria-hidden="true">
           <div class="visual-glow"></div>
-          <div class="visual-grid"></div>
           <div class="chart-card">
             <div class="chart-card-head">
               <div><span class="chart-kicker">FINANCIAL OVERVIEW</span><strong>Ringkasan Keuangan</strong></div>
@@ -255,7 +234,6 @@
   <!-- ==================== 2. MAIN APP ==================== -->
   <div id="mainApp" class="hidden min-h-screen flex flex-col md:flex-row">
 
-    <!-- Sidebar -->
     <aside class="w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col justify-between no-print">
       <div>
         <div class="p-5 border-b border-slate-800 flex items-center space-x-3">
@@ -310,7 +288,6 @@
       </div>
     </aside>
 
-    <!-- Main Content -->
     <main class="flex-1 p-4 md:p-8 overflow-y-auto">
 
       <!-- SECTION 1: DASHBOARD -->
@@ -367,9 +344,7 @@
 
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <h4 class="font-bold text-slate-700 mb-4 flex items-center"><i class="fa-solid fa-chart-bar text-blue-600 mr-2"></i>Grafik Pemasukan Harian</h4>
-          <div class="h-64">
-            <canvas id="chartPemasukan"></canvas>
-          </div>
+          <div class="h-64"><canvas id="chartPemasukan"></canvas></div>
         </div>
 
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
@@ -378,13 +353,11 @@
             Grafik Penerimaan dan Pengeluaran Bulanan
           </h4>
           <p id="labelTahunGrafik" class="text-xs text-slate-500 mb-3"></p>
-          <div class="h-80">
-            <canvas id="chartBulanan"></canvas>
-          </div>
+          <div class="h-80"><canvas id="chartBulanan"></canvas></div>
         </div>
       </section>
 
-      <!-- SECTION 2: TRANSAKSI MASUK (SCANNER QR BUILT-IN DI GITHUB PAGES) -->
+      <!-- SECTION 2: TRANSAKSI MASUK -->
       <section id="sec-trxMasuk" class="tab-content hidden space-y-6">
         <div>
           <h2 class="text-2xl font-bold text-slate-800">Transaksi Masuk</h2>
@@ -392,7 +365,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- QR Scanner Langsung di Halaman (Tanpa Popup) -->
           <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center justify-between text-center space-y-3">
             <div class="w-full">
               <div class="inline-flex items-center justify-center w-11 h-11 bg-blue-50 text-blue-600 rounded-full mb-2">
@@ -422,7 +394,6 @@
             </div>
           </div>
 
-          <!-- Form Transaksi Masuk -->
           <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
             <form id="formTrxMasuk" onsubmit="handleSaveTrxMasuk(event)" class="space-y-4">
               <div class="flex gap-2">
@@ -629,14 +600,23 @@
             </div>
           </div>
 
-          <!-- MANAJEMEN PENGGUNA (KHUSUS ADMIN) -->
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h3 class="font-bold text-rose-600 text-sm flex items-center"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Reset Database</h3>
+            <p class="text-xs text-slate-600">Mengosongkan seluruh data Siswa, Transaksi Masuk, dan Transaksi Keluar. Data Pengguna dan Pengaturan tidak dihapus.</p>
+            <button onclick="handleResetDatabase()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition">
+              <i class="fa-solid fa-trash-can mr-1"></i> Reset Seluruh Database
+            </button>
+          </div>
+        </div>
+
+        <!-- MANAJEMEN PENGGUNA -->
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h3 class="font-bold text-slate-800 text-sm flex items-center">
                 <i class="fa-solid fa-users-gear mr-2 text-blue-600"></i>Manajemen Pengguna & Keamanan Sandi
               </h3>
-              <p class="text-xs text-slate-500">Tambah akun petugas/admin, atur jabatan & hak akses, atau hash seluruh kata sandi dengan SHA-256.</p>
+              <p class="text-xs text-slate-500">Tambah akun petugas/admin, ubah jabatan/role, atau hash sandi dengan SHA-256.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="amankanSemuaSandiUI()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition">
@@ -666,15 +646,6 @@
             </table>
           </div>
         </div>
-          
-          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-            <h3 class="font-bold text-rose-600 text-sm flex items-center"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Reset Database</h3>
-            <p class="text-xs text-slate-600">Mengosongkan seluruh data Siswa, Transaksi Masuk, dan Transaksi Keluar. Data Pengguna dan Pengaturan tidak dihapus.</p>
-            <button onclick="handleResetDatabase()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition">
-              <i class="fa-solid fa-trash-can mr-1"></i> Reset Seluruh Database
-            </button>
-          </div>
-        </div>
       </section>
 
       <!-- SECTION 6: REKAPITULASI & LAPORAN -->
@@ -694,7 +665,6 @@
           </div>
         </div>
 
-        <!-- Laporan Individu Siswa -->
         <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-5 md:p-6 rounded-2xl shadow-lg text-white space-y-4">
           <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-user-graduate text-xl text-cyan-300"></i></div>
@@ -788,7 +758,7 @@
         </div>
       </section>
 
-      <!-- SECTION 7: CETAK KARTU PELAJAR MASSAL -->
+      <!-- SECTION 7: CETAK KARTU PELAJAR -->
       <section id="sec-cetakKartu" class="tab-content hidden space-y-6">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 no-print">
           <div>
@@ -806,7 +776,7 @@
     </main>
   </div>
 
-  <!-- ==================== MODAL TAMBAH / EDIT SISWA ==================== -->
+  <!-- MODAL TAMBAH / EDIT SISWA -->
   <div id="modalSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-3 mb-4">
@@ -860,63 +830,12 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL KWITANSI ==================== -->
-  <div id="kwitansiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-      <div id="kwitansiPrintArea" class="space-y-4 border p-4 rounded-xl bg-slate-50/50">
-        <div class="text-center border-b pb-3">
-          <h3 class="font-bold text-base text-slate-800">KWITANSI PEMBAYARAN ADMINISTRASI KOMITE</h3>
-          <p class="text-[10px] text-slate-500" id="kwtNamaSekolah">Profil Sekolah</p>
-        </div>
-        <div class="text-xs space-y-1.5 text-slate-700">
-          <div class="flex justify-between"><span class="text-slate-400">No. Trx:</span><span id="kwtId" class="font-bold"></span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Tanggal:</span><span id="kwtTanggal"></span></div>
-          <div class="flex justify-between"><span class="text-slate-400">NISN / Nama:</span><span id="kwtNama" class="font-semibold"></span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Kelas / Absen:</span><span id="kwtKelas"></span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Jenis Bayar:</span><span id="kwtJenis"></span></div>
-          <div id="kwtKeteranganRow" class="flex justify-between"><span class="text-slate-400">Keterangan:</span><span id="kwtKeterangan"></span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Bulan:</span><span id="kwtBulan"></span></div>
-          <div class="flex justify-between border-t pt-2 text-sm"><span class="font-bold">Nominal:</span><span id="kwtNominal" class="font-bold text-blue-600"></span></div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t pt-2 text-right">
-          Petugas: <span id="kwtPetugas"></span>
-        </div>
-      </div>
-      <div class="mt-4 flex gap-2">
-        <button onclick="printKwitansi()" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-xs font-semibold"><i class="fa-solid fa-print mr-1"></i> Cetak</button>
-        <button onclick="closeKwitansiModal()" class="px-4 bg-slate-200 text-slate-700 py-2 rounded-lg text-xs font-semibold">Tutup</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- NOTIFIKASI & DIALOG KONFIRMASI -->
-  <div id="appToast" class="info">
-    <i id="appToastIcon" class="fas fa-info-circle"></i>
-    <span id="appToastMessage"></span>
-  </div>
-
-  <div id="appConfirmModal">
-    <div class="confirm-box">
-      <div class="flex items-center gap-3 mb-4">
-        <i class="fas fa-circle-question text-2xl text-blue-600"></i>
-        <h3 class="text-lg font-bold">Konfirmasi</h3>
-      </div>
-      <p id="appConfirmMessage" class="text-gray-600 mb-6 text-sm"></p>
-      <div class="flex justify-end gap-3 text-xs font-semibold">
-        <button type="button" onclick="closeAppConfirm(false)" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300">Batal</button>
-        <button type="button" onclick="closeAppConfirm(true)" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Ya, Lanjutkan</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL TAMBAH / EDIT PENGGUNA ==================== -->
+  <!-- MODAL TAMBAH / EDIT PENGGUNA -->
   <div id="modalPengguna" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-3 mb-4">
         <h3 id="modalPenggunaTitle" class="font-bold text-base text-slate-800">Tambah Pengguna</h3>
-        <button type="button" onclick="closeModalPengguna()" class="text-slate-400 hover:text-slate-700">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
+        <button type="button" onclick="closeModalPengguna()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <form id="formPengguna" onsubmit="handleSavePengguna(event)" class="space-y-3 text-xs">
         <input type="hidden" id="penggunaMode" value="add">
@@ -954,11 +873,56 @@
     </div>
   </div>
 
+  <!-- MODAL KWITANSI -->
+  <div id="kwitansiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <div id="kwitansiPrintArea" class="space-y-4 border p-4 rounded-xl bg-slate-50/50">
+        <div class="text-center border-b pb-3">
+          <h3 class="font-bold text-base text-slate-800">KWITANSI PEMBAYARAN ADMINISTRASI KOMITE</h3>
+          <p class="text-[10px] text-slate-500" id="kwtNamaSekolah">Profil Sekolah</p>
+        </div>
+        <div class="text-xs space-y-1.5 text-slate-700">
+          <div class="flex justify-between"><span class="text-slate-400">No. Trx:</span><span id="kwtId" class="font-bold"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Tanggal:</span><span id="kwtTanggal"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">NISN / Nama:</span><span id="kwtNama" class="font-semibold"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Kelas / Absen:</span><span id="kwtKelas"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Jenis Bayar:</span><span id="kwtJenis"></span></div>
+          <div id="kwtKeteranganRow" class="flex justify-between"><span class="text-slate-400">Keterangan:</span><span id="kwtKeterangan"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Bulan:</span><span id="kwtBulan"></span></div>
+          <div class="flex justify-between border-t pt-2 text-sm"><span class="font-bold">Nominal:</span><span id="kwtNominal" class="font-bold text-blue-600"></span></div>
+        </div>
+        <div class="text-[10px] text-slate-400 border-t pt-2 text-right">
+          Petugas: <span id="kwtPetugas"></span>
+        </div>
+      </div>
+      <div class="mt-4 flex gap-2">
+        <button onclick="printKwitansi()" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-xs font-semibold"><i class="fa-solid fa-print mr-1"></i> Cetak</button>
+        <button onclick="closeKwitansiModal()" class="px-4 bg-slate-200 text-slate-700 py-2 rounded-lg text-xs font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFIKASI & KONFIRMASI -->
+  <div id="appToast" class="info">
+    <i id="appToastIcon" class="fas fa-info-circle"></i>
+    <span id="appToastMessage"></span>
+  </div>
+
+  <div id="appConfirmModal">
+    <div class="confirm-box">
+      <div class="flex items-center gap-3 mb-4">
+        <i class="fas fa-circle-question text-2xl text-blue-600"></i>
+        <h3 class="text-lg font-bold">Konfirmasi</h3>
+      </div>
+      <p id="appConfirmMessage" class="text-gray-600 mb-6 text-sm"></p>
+      <div class="flex justify-end gap-3 text-xs font-semibold">
+        <button type="button" onclick="closeAppConfirm(false)" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300">Batal</button>
+        <button type="button" onclick="closeAppConfirm(true)" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // ============================================================
-    // KONFIGURASI BACKEND APPS SCRIPT
-    // Ganti URL di bawah dengan URL Web App (/exec) dari deployment Apps Script Anda
-    // ============================================================
     const SIMAKOM_CONFIG = {
       GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycby1yryMGscdT0neQwxcvbAaW9ML1tHgnmajuhq17vuM8-hJ7oAFvkjZ3YJ8rOs5OhYqGQ/exec",
       SESSION_KEY: "simakom_session_v2"
@@ -968,21 +932,18 @@
     let currentToken = "";
     let currentSiswaData = null;
     let daftarSiswaCache = [];
+    let daftarPenggunaCache = [];
     let chartInstance = null;
     let chartBulananInstance = null;
     let dataLaporanAktif = { masuk: [], keluar: [] };
     let dataLaporanIndividuAktif = null;
     let profilSekolahAktif = { namaSekolah: "", npsn: "", alamatSekolah: "" };
 
-    // Scanner QR inline
     let inlineScanner = null;
     let isScannerRunning = false;
     let lastScannedCode = "";
     let lastScanTimestamp = 0;
 
-    // ============================================================
-    // API HELPER (GITHUB PAGES -> GOOGLE APPS SCRIPT)
-    // ============================================================
     async function apiCall(action, payload = {}) {
       if (!SIMAKOM_CONFIG.GAS_WEB_APP_URL || SIMAKOM_CONFIG.GAS_WEB_APP_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA")) {
         throw new Error("URL Web App Google Apps Script belum diatur di SIMAKOM_CONFIG.GAS_WEB_APP_URL.");
@@ -1029,9 +990,6 @@
       showToast("Sesi login telah berakhir. Silakan masuk kembali.", "warning", 4000);
     }
 
-    // ============================================================
-    // NOTIFIKASI, KONFIRMASI & SANITASI TEKS
-    // ============================================================
     let appToastTimer = null;
     let appConfirmResolver = null;
 
@@ -1081,9 +1039,6 @@
     const teksAmanSIMAKOM = v => String(v == null ? "" : v).replace(/[&<>"']/g, ch =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
-    // ============================================================
-    // INISIALISASI HALAMAN & PULIHKAN SESI
-    // ============================================================
     document.addEventListener("DOMContentLoaded", function() {
       updateNominalTransaksi();
 
@@ -1137,7 +1092,7 @@
         showToast("Selamat datang, " + res.user.nama, "success");
       } catch (err) {
         console.error("LOGIN ERROR:", err);
-        showToast("Gagal login: " + (err && err.message ? err.message : "Periksa URL GAS & izin deployment."), "error", 5000);
+        showToast("Gagal login: " + (err && err.message ? err.message : "Periksa URL GAS & deployment."), "error", 5000);
       } finally {
         btn.disabled = false;
         btn.innerHTML = labelAwal;
@@ -1148,6 +1103,7 @@
       stopInlineScanner();
       currentSiswaData = null;
       daftarSiswaCache = [];
+      daftarPenggunaCache = [];
       document.querySelectorAll(".admin-only").forEach(el => el.classList.add("hidden"));
       document.getElementById("mainApp").classList.add("hidden");
       document.getElementById("loginView").classList.remove("hidden");
@@ -1173,7 +1129,7 @@
       document.getElementById("sec-" + tabId).classList.remove("hidden");
       document.getElementById("nav-" + tabId).classList.add("bg-slate-800", "text-white");
 
-      const isAdmin = currentUser && currentUser.role === "Admin";
+      const isAdmin = currentUser && String(currentUser.role).toLowerCase() === "admin";
       if (tabId === "dashboard") loadDashboardData();
       if (tabId === "dataSiswa" && isAdmin) loadDataSiswa();
       if (tabId === "rekapitulasi") loadLaporanData();
@@ -1182,10 +1138,77 @@
         loadProfilSekolah();
         loadDataPengguna();
       }
-      
-    // ============================================================
-    // DASHBOARD & GRAFIK
-    // ============================================================
+    }
+
+    async function loadTahunPelajaranAktif() {
+      try {
+        const res = await apiCall("getTP");
+        if (res && res.status === "success") {
+          document.getElementById("appTahunPelajaran").innerText = "TP " + res.tahunPelajaran;
+          const inputTP = document.getElementById("inputTahunPelajaran");
+          if (inputTP) inputTP.value = res.tahunPelajaran;
+        }
+      } catch (_) {}
+    }
+
+    async function saveTahunPelajaran() {
+      const tahunBaru = document.getElementById("inputTahunPelajaran").value.trim();
+      if (!tahunBaru) return showToast("Tahun pelajaran tidak boleh kosong!", "warning");
+      try {
+        const res = await apiCall("updateTP", { tahunBaru });
+        showToast(res.message, res.status === "success" ? "success" : "error");
+        if (res.status === "success") loadTahunPelajaranAktif();
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      }
+    }
+
+    async function loadProfilSekolah() {
+      try {
+        const res = await apiCall("getProfil");
+        if (!res || res.status !== "success") return;
+        profilSekolahAktif = res.data || profilSekolahAktif;
+        const nama = document.getElementById("profilNamaSekolah");
+        const npsn = document.getElementById("profilNpsn");
+        const alamat = document.getElementById("profilAlamatSekolah");
+        if (nama) nama.value = profilSekolahAktif.namaSekolah || "";
+        if (npsn) npsn.value = profilSekolahAktif.npsn || "";
+        if (alamat) alamat.value = profilSekolahAktif.alamatSekolah || "";
+      } catch (_) {}
+    }
+
+    async function simpanProfilSekolah() {
+      const payload = {
+        namaSekolah: document.getElementById("profilNamaSekolah").value.trim(),
+        npsn: document.getElementById("profilNpsn").value.trim(),
+        alamatSekolah: document.getElementById("profilAlamatSekolah").value.trim()
+      };
+      if (!payload.namaSekolah || !payload.npsn || !payload.alamatSekolah) {
+        return showToast("Lengkapi Nama Sekolah, NPSN, dan Alamat Sekolah.", "warning");
+      }
+      try {
+        const res = await apiCall("saveProfil", payload);
+        if (res && res.status === "success") {
+          profilSekolahAktif = payload;
+          showToast(res.message, "success");
+        } else {
+          showToast((res && res.message) || "Profil gagal disimpan.", "error");
+        }
+      } catch (err) {
+        showToast("Gagal menyimpan profil: " + err.message, "error");
+      }
+    }
+
+    async function handleResetDatabase() {
+      if (!(await appConfirm("PERINGATAN: Apakah Anda benar-benar yakin ingin mengosongkan seluruh database?"))) return;
+      try {
+        const res = await apiCall("resetDb");
+        showToast(res.message, res.status === "success" ? "success" : "error");
+      } catch (err) {
+        showToast("Gagal mereset database: " + err.message, "error");
+      }
+    }
+
     async function loadDashboardData() {
       const filterTgl = document.getElementById("filterTanggalDash").value;
       try {
@@ -1291,9 +1314,6 @@
       });
     }
 
-    // ============================================================
-    // QR SCANNER INLINE & TRANSAKSI MASUK
-    // ============================================================
     async function startInlineScanner() {
       if (isScannerRunning) return;
       const statusEl = document.getElementById("qrStatusText");
@@ -1371,7 +1391,6 @@
       cariSiswaByNISN();
     }
 
-    // Mendukung juga BroadcastChannel jika scanner.html dibuka di tab terpisah
     if ("BroadcastChannel" in window) {
       const qrChannel = new BroadcastChannel("simakom_qr_channel");
       qrChannel.onmessage = function(event) {
@@ -1506,9 +1525,6 @@
       }
     }
 
-    // ============================================================
-    // TRANSAKSI KELUAR
-    // ============================================================
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1563,9 +1579,6 @@
       }
     }
 
-    // ============================================================
-    // DATA SISWA (CRUD, QR LOKAL & IMPORT EXCEL)
-    // ============================================================
     async function loadDataSiswa() {
       try {
         const res = await apiCall("getAllSiswa");
@@ -1779,81 +1792,151 @@
       }
     }
 
-    // ============================================================
-    // PROFIL SEKOLAH, TAHUN PELAJARAN & RESET DATABASE
-    // ============================================================
-    async function loadProfilSekolah() {
+    async function loadDataPengguna() {
+      const tbody = document.getElementById("tblBodyPengguna");
+      if (!tbody) return;
       try {
-        const res = await apiCall("getProfil");
-        if (!res || res.status !== "success") return;
-        profilSekolahAktif = res.data || profilSekolahAktif;
-        const nama = document.getElementById("profilNamaSekolah");
-        const npsn = document.getElementById("profilNpsn");
-        const alamat = document.getElementById("profilAlamatSekolah");
-        if (nama) nama.value = profilSekolahAktif.namaSekolah || "";
-        if (npsn) npsn.value = profilSekolahAktif.npsn || "";
-        if (alamat) alamat.value = profilSekolahAktif.alamatSekolah || "";
-      } catch (_) {}
-    }
-
-    async function simpanProfilSekolah() {
-      const payload = {
-        namaSekolah: document.getElementById("profilNamaSekolah").value.trim(),
-        npsn: document.getElementById("profilNpsn").value.trim(),
-        alamatSekolah: document.getElementById("profilAlamatSekolah").value.trim()
-      };
-      if (!payload.namaSekolah || !payload.npsn || !payload.alamatSekolah) {
-        return showToast("Lengkapi Nama Sekolah, NPSN, dan Alamat Sekolah.", "warning");
-      }
-      try {
-        const res = await apiCall("saveProfil", payload);
-        if (res && res.status === "success") {
-          profilSekolahAktif = payload;
-          showToast(res.message, "success");
-        } else {
-          showToast((res && res.message) || "Profil gagal disimpan.", "error");
+        const res = await apiCall("getPengguna");
+        if (!res || res.status !== "success") {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM((res && res.message) || "Gagal memuat pengguna.")}</td></tr>`;
+          return;
         }
+        daftarPenggunaCache = res.data || [];
+        renderTabelPengguna(daftarPenggunaCache);
       } catch (err) {
-        showToast("Gagal menyimpan profil: " + err.message, "error");
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM(err.message)}</td></tr>`;
       }
     }
 
-    async function loadTahunPelajaranAktif() {
-      try {
-        const res = await apiCall("getTP");
-        if (res && res.status === "success") {
-          document.getElementById("appTahunPelajaran").innerText = "TP " + res.tahunPelajaran;
-          const inputTP = document.getElementById("inputTahunPelajaran");
-          if (inputTP) inputTP.value = res.tahunPelajaran;
-        }
-      } catch (_) {}
+    function renderTabelPengguna(list) {
+      const tbody = document.getElementById("tblBodyPengguna");
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data pengguna.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(u => {
+        const nip = teksAmanSIMAKOM(u.nip);
+        const badgeHash = u.isHashed
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>SHA-256</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold"><i class="fa-solid fa-unlock mr-1"></i>Teks Biasa</span>';
+        const badgeRole = u.role === "Admin"
+          ? '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">Admin</span>'
+          : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">User</span>';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-semibold text-slate-700">${nip}</td>
+            <td class="p-3 font-bold">${teksAmanSIMAKOM(u.nama)}</td>
+            <td class="p-3">${teksAmanSIMAKOM(u.jabatan || "-")}</td>
+            <td class="p-3">${badgeRole}</td>
+            <td class="p-3 text-center">${badgeHash}</td>
+            <td class="p-3 text-center whitespace-nowrap space-x-2">
+              <button type="button" onclick="openModalPengguna('${nip}')" class="text-blue-600 hover:text-blue-800" title="Edit / Ganti Sandi">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" onclick="deletePenggunaUI('${nip}')" class="text-red-500 hover:text-red-700" title="Hapus pengguna">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
     }
 
-    async function saveTahunPelajaran() {
-      const tahunBaru = document.getElementById("inputTahunPelajaran").value.trim();
-      if (!tahunBaru) return showToast("Tahun pelajaran tidak boleh kosong!", "warning");
+    function openModalPengguna(nipEdit = null) {
+      const modal = document.getElementById("modalPengguna");
+      const title = document.getElementById("modalPenggunaTitle");
+      const modeInput = document.getElementById("penggunaMode");
+      const nipInput = document.getElementById("fUsrNip");
+      const pwdInput = document.getElementById("fUsrPassword");
+      const lblPwd = document.getElementById("lblUsrPassword");
+      const hintPwd = document.getElementById("hintUsrPassword");
+
+      document.getElementById("formPengguna").reset();
+
+      if (nipEdit) {
+        const usr = daftarPenggunaCache.find(u => String(u.nip) === String(nipEdit));
+        if (!usr) return showToast("Data pengguna tidak ditemukan.", "error");
+        modeInput.value = "edit";
+        title.innerText = "Edit Pengguna";
+        nipInput.value = usr.nip;
+        nipInput.readOnly = true;
+        nipInput.classList.add("bg-slate-200");
+        document.getElementById("fUsrNama").value = usr.nama || "";
+        document.getElementById("fUsrJabatan").value = usr.jabatan || "";
+        document.getElementById("fUsrRole").value = usr.role || "User";
+        pwdInput.required = false;
+        lblPwd.innerText = "Kata Sandi Baru (Opsional)";
+        hintPwd.innerText = "Kosongkan jika tidak ingin mengubah kata sandi saat ini.";
+      } else {
+        modeInput.value = "add";
+        title.innerText = "Tambah Pengguna Baru";
+        nipInput.readOnly = false;
+        nipInput.classList.remove("bg-slate-200");
+        pwdInput.required = true;
+        lblPwd.innerText = "Kata Sandi *";
+        hintPwd.innerText = "Kata sandi otomatis di-hash SHA-256 saat disimpan.";
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function closeModalPengguna() {
+      document.getElementById("modalPengguna").classList.add("hidden");
+    }
+
+    async function handleSavePengguna(e) {
+      e.preventDefault();
+      const mode = document.getElementById("penggunaMode").value;
+      const payload = {
+        nip: document.getElementById("fUsrNip").value.trim(),
+        nama: document.getElementById("fUsrNama").value.trim(),
+        jabatan: document.getElementById("fUsrJabatan").value.trim(),
+        role: document.getElementById("fUsrRole").value,
+        password: document.getElementById("fUsrPassword").value
+      };
+
+      const btn = document.getElementById("btnSavePengguna");
+      btn.disabled = true;
       try {
-        const res = await apiCall("updateTP", { tahunBaru });
-        showToast(res.message, res.status === "success" ? "success" : "error");
-        if (res.status === "success") loadTahunPelajaranAktif();
+        const action = mode === "edit" ? "updatePengguna" : "addPengguna";
+        const res = await apiCall(action, payload);
+        if (res && res.status === "success") {
+          showToast(res.message, "success");
+          closeModalPengguna();
+          loadDataPengguna();
+        } else {
+          showToast((res && res.message) || "Gagal menyimpan pengguna.", "error");
+        }
       } catch (err) {
         showToast("Kesalahan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
       }
     }
 
-    async function handleResetDatabase() {
-      if (!(await appConfirm("PERINGATAN: Apakah Anda benar-benar yakin ingin mengosongkan seluruh database?"))) return;
+    async function deletePenggunaUI(nip) {
+      if (!(await appConfirm(`Hapus akun pengguna "${nip}"?`))) return;
       try {
-        const res = await apiCall("resetDb");
+        const res = await apiCall("deletePengguna", { nip });
         showToast(res.message, res.status === "success" ? "success" : "error");
+        if (res && res.status === "success") loadDataPengguna();
       } catch (err) {
-        showToast("Gagal mereset database: " + err.message, "error");
+        showToast("Gagal menghapus pengguna: " + err.message, "error");
       }
     }
 
-    // ============================================================
-    // REKAPITULASI & LAPORAN INDIVIDU
-    // ============================================================
+    async function amankanSemuaSandiUI() {
+      if (!(await appConfirm("Ubah semua kata sandi teks biasa di sheet Pengguna menjadi hash SHA-256? Pengguna tetap login dengan kata sandi mereka."))) return;
+      try {
+        const res = await apiCall("hashSemuaPassword");
+        showToast(res.message, res.status === "success" ? "success" : "error", 4000);
+        if (res && res.status === "success") loadDataPengguna();
+      } catch (err) {
+        showToast("Gagal mengamankan sandi: " + err.message, "error");
+      }
+    }
+
     let timerCariLaporanIndividu = null;
     function jadwalkanCariLaporanIndividu() {
       clearTimeout(timerCariLaporanIndividu);
@@ -2074,9 +2157,6 @@
       win.document.close();
     }
 
-    // ============================================================
-    // CETAK KARTU PELAJAR (QR CODE LOKAL INSTAN)
-    // ============================================================
     async function loadCetakKartuPelajar() {
       try {
         const res = await apiCall("getAllSiswa");
@@ -2116,9 +2196,6 @@
       }
     }
 
-    // ============================================================
-    // KWITANSI
-    // ============================================================
     function openKwitansiModal(d) {
       document.getElementById("kwtId").innerText = d.idTrx || "-";
       document.getElementById("kwtTanggal").innerText = d.tanggal || "-";
@@ -2182,157 +2259,6 @@
         </div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
       popup.document.close();
     }
-
-      // ============================================================
-    // MANAJEMEN PENGGUNA (KHUSUS ADMIN)
-    // ============================================================
-    let daftarPenggunaCache = [];
-
-    async function loadDataPengguna() {
-      const tbody = document.getElementById("tblBodyPengguna");
-      if (!tbody) return;
-      try {
-        const res = await apiCall("getPengguna");
-        if (!res || res.status !== "success") {
-          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM((res && res.message) || "Gagal memuat pengguna.")}</td></tr>`;
-          return;
-        }
-        daftarPenggunaCache = res.data || [];
-        renderTabelPengguna(daftarPenggunaCache);
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-500">${teksAmanSIMAKOM(err.message)}</td></tr>`;
-      }
-    }
-
-    function renderTabelPengguna(list) {
-      const tbody = document.getElementById("tblBodyPengguna");
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data pengguna.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = list.map(u => {
-        const nip = teksAmanSIMAKOM(u.nip);
-        const badgeHash = u.isHashed
-          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>SHA-256</span>'
-          : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold"><i class="fa-solid fa-unlock mr-1"></i>Teks Biasa</span>';
-        const badgeRole = u.role === "Admin"
-          ? '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">Admin</span>'
-          : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">User</span>';
-
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="p-3 font-semibold text-slate-700">${nip}</td>
-            <td class="p-3 font-bold">${teksAmanSIMAKOM(u.nama)}</td>
-            <td class="p-3">${teksAmanSIMAKOM(u.jabatan || "-")}</td>
-            <td class="p-3">${badgeRole}</td>
-            <td class="p-3 text-center">${badgeHash}</td>
-            <td class="p-3 text-center whitespace-nowrap space-x-2">
-              <button type="button" onclick="openModalPengguna('${nip}')" class="text-blue-600 hover:text-blue-800" title="Edit / Ganti Sandi">
-                <i class="fa-solid fa-pen-to-square"></i>
-              </button>
-              <button type="button" onclick="deletePenggunaUI('${nip}')" class="text-red-500 hover:text-red-700" title="Hapus pengguna">
-                <i class="fa-solid fa-trash"></i>
-              </button>
-            </td>
-          </tr>`;
-      }).join("");
-    }
-
-    function openModalPengguna(nipEdit = null) {
-      const modal = document.getElementById("modalPengguna");
-      const title = document.getElementById("modalPenggunaTitle");
-      const modeInput = document.getElementById("penggunaMode");
-      const nipInput = document.getElementById("fUsrNip");
-      const pwdInput = document.getElementById("fUsrPassword");
-      const lblPwd = document.getElementById("lblUsrPassword");
-      const hintPwd = document.getElementById("hintUsrPassword");
-
-      document.getElementById("formPengguna").reset();
-
-      if (nipEdit) {
-        const usr = daftarPenggunaCache.find(u => String(u.nip) === String(nipEdit));
-        if (!usr) return showToast("Data pengguna tidak ditemukan.", "error");
-        modeInput.value = "edit";
-        title.innerText = "Edit Pengguna";
-        nipInput.value = usr.nip;
-        nipInput.readOnly = true;
-        nipInput.classList.add("bg-slate-200");
-        document.getElementById("fUsrNama").value = usr.nama || "";
-        document.getElementById("fUsrJabatan").value = usr.jabatan || "";
-        document.getElementById("fUsrRole").value = usr.role || "User";
-        pwdInput.required = false;
-        lblPwd.innerText = "Kata Sandi Baru (Opsional)";
-        hintPwd.innerText = "Kosongkan jika tidak ingin mengubah kata sandi saat ini.";
-      } else {
-        modeInput.value = "add";
-        title.innerText = "Tambah Pengguna Baru";
-        nipInput.readOnly = false;
-        nipInput.classList.remove("bg-slate-200");
-        pwdInput.required = true;
-        lblPwd.innerText = "Kata Sandi *";
-        hintPwd.innerText = "Kata sandi otomatis di-hash SHA-256 saat disimpan.";
-      }
-
-      modal.classList.remove("hidden");
-    }
-
-    function closeModalPengguna() {
-      document.getElementById("modalPengguna").classList.add("hidden");
-    }
-
-    async function handleSavePengguna(e) {
-      e.preventDefault();
-      const mode = document.getElementById("penggunaMode").value;
-      const payload = {
-        nip: document.getElementById("fUsrNip").value.trim(),
-        nama: document.getElementById("fUsrNama").value.trim(),
-        jabatan: document.getElementById("fUsrJabatan").value.trim(),
-        role: document.getElementById("fUsrRole").value,
-        password: document.getElementById("fUsrPassword").value
-      };
-
-      const btn = document.getElementById("btnSavePengguna");
-      btn.disabled = true;
-      try {
-        const action = mode === "edit" ? "updatePengguna" : "addPengguna";
-        const res = await apiCall(action, payload);
-        if (res && res.status === "success") {
-          showToast(res.message, "success");
-          closeModalPengguna();
-          loadDataPengguna();
-        } else {
-          showToast((res && res.message) || "Gagal menyimpan pengguna.", "error");
-        }
-      } catch (err) {
-        showToast("Kesalahan: " + err.message, "error");
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    async function deletePenggunaUI(nip) {
-      if (!(await appConfirm(`Hapus akun pengguna "${nip}"?`))) return;
-      try {
-        const res = await apiCall("deletePengguna", { nip });
-        showToast(res.message, res.status === "success" ? "success" : "error");
-        if (res && res.status === "success") loadDataPengguna();
-      } catch (err) {
-        showToast("Gagal menghapus pengguna: " + err.message, "error");
-      }
-    }
-
-    async function amankanSemuaSandiUI() {
-      if (!(await appConfirm("Ubah semua kata sandi teks biasa di sheet Pengguna menjadi hash SHA-256? Pengguna tetap login dengan kata sandi mereka."))) return;
-      try {
-        const res = await apiCall("hashSemuaPassword");
-        showToast(res.message, res.status === "success" ? "success" : "error", 4000);
-        if (res && res.status === "success") loadDataPengguna();
-      } catch (err) {
-        showToast("Gagal mengamankan sandi: " + err.message, "error");
-      }
-    }
-    }    
   </script>
 </body>
 </html>
