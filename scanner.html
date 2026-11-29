@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Scanner NISN - SIMAKOM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    #reader { width: 100%; border: none !important; }
+    #reader video { border-radius: 12px; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-between p-4">
+
+  <header class="w-full max-w-md text-center py-4 border-b border-slate-800">
+    <div class="inline-flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl mb-2 text-white">
+      <i class="fa-solid fa-qrcode text-2xl"></i>
+    </div>
+    <h1 class="text-xl font-bold">Scanner QR NISN</h1>
+    <p class="text-xs text-slate-400 mt-1">SIMAKOM — Pemindai Cepat</p>
+  </header>
+
+  <main class="w-full max-w-md flex-1 flex flex-col items-center justify-center my-4 space-y-4">
+    <div class="w-full bg-slate-800 border-2 border-slate-700 rounded-2xl p-3 shadow-xl">
+      <div id="reader" class="w-full overflow-hidden rounded-xl bg-slate-950"></div>
+    </div>
+
+    <div id="statusBox" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-center">
+      Tekan tombol Aktifkan Kamera untuk memulai pemindaian.
+    </div>
+
+    <div class="flex gap-2 w-full">
+      <button id="btnStart" onclick="startScanner()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold">
+        <i class="fa-solid fa-camera mr-2"></i>Aktifkan Kamera
+      </button>
+      <button id="btnStop" onclick="stopScanner()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-semibold hidden">
+        <i class="fa-solid fa-stop mr-2"></i>Matikan Kamera
+      </button>
+    </div>
+
+    <div id="resultBox" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-4 hidden">
+      <span class="text-xs font-semibold text-emerald-400 uppercase">Hasil Scan NISN (10 Digit):</span>
+      <div class="flex items-center justify-between gap-2 mt-2">
+        <span id="txtNisnResult" class="text-xl font-bold break-all"></span>
+        <button onclick="copyToClipboard()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs whitespace-nowrap">
+          <i class="fa-solid fa-copy mr-1"></i>Salin
+        </button>
+      </div>
+      <p id="txtCopyStatus" class="text-xs text-emerald-400 mt-2 hidden">NISN berhasil disalin!</p>
+    </div>
+  </main>
+
+  <footer class="w-full max-w-md text-center py-3 border-t border-slate-800 text-xs text-slate-500">
+    Arahkan kamera ke QR Code Kartu Pelajar Siswa
+  </footer>
+
+<script>
+  let scanner = null;
+  let isRunning = false;
+  let lastScannedNisn = "";
+  const qrChannel = ("BroadcastChannel" in window) ? new BroadcastChannel("simakom_qr_channel") : null;
+
+  const statusBox = document.getElementById("statusBox");
+  const btnStart = document.getElementById("btnStart");
+  const btnStop = document.getElementById("btnStop");
+
+  function setStatus(message, color = "text-slate-200") {
+    statusBox.className = "w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-center " + color;
+    statusBox.textContent = message;
+  }
+
+  async function startScanner() {
+    if (isRunning) return;
+    if (!window.isSecureContext) {
+      return setStatus("Halaman tidak berada dalam koneksi aman HTTPS.", "text-red-400");
+    }
+    if (typeof Html5Qrcode === "undefined") {
+      return setStatus("Library scanner gagal dimuat.", "text-red-400");
+    }
+
+    btnStart.disabled = true;
+    btnStart.textContent = "Mengaktifkan kamera...";
+    setStatus("Meminta izin akses kamera...", "text-yellow-300");
+
+    try {
+      scanner = new Html5Qrcode("reader");
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 },
+        onScanSuccess,
+        () => {}
+      );
+      isRunning = true;
+      btnStart.classList.add("hidden");
+      btnStop.classList.remove("hidden");
+      setStatus("Kamera aktif. Arahkan ke QR Code siswa.", "text-emerald-400");
+    } catch (error) {
+      setStatus("Gagal mengaktifkan kamera: " + (error.message || error), "text-red-400");
+      if (scanner) {
+        try { await scanner.clear(); } catch (_) {}
+        scanner = null;
+      }
+      isRunning = false;
+    } finally {
+      btnStart.disabled = false;
+      btnStart.innerHTML = '<i class="fa-solid fa-camera mr-2"></i>Aktifkan Kamera';
+    }
+  }
+
+  async function stopScanner() {
+    if (!scanner || !isRunning) return;
+    try {
+      await scanner.stop();
+      await scanner.clear();
+    } catch (_) {}
+    scanner = null;
+    isRunning = false;
+    btnStart.classList.remove("hidden");
+    btnStop.classList.add("hidden");
+    setStatus("Kamera berhasil dimatikan.", "text-slate-200");
+  }
+
+  async function onScanSuccess(decodedText) {
+    const nisn = String(decodedText || "").replace(/\D/g, "").slice(0, 10);
+    if (!/^\d{10}$/.test(nisn) || lastScannedNisn === nisn) return;
+
+    lastScannedNisn = nisn;
+    document.getElementById("txtNisnResult").textContent = nisn;
+    document.getElementById("resultBox").classList.remove("hidden");
+
+    if (qrChannel) {
+      qrChannel.postMessage({ type: "KOMITE_QR_SCAN", nisn });
+    }
+
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: "KOMITE_QR_SCAN", nisn }, window.location.origin);
+      await stopScanner();
+      setStatus("Scan berhasil. Mengirim NISN & menutup jendela...", "text-emerald-400");
+      setTimeout(() => window.close(), 350);
+    } else {
+      setStatus("QR Code terbaca (" + nisn + ").", "text-emerald-400");
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(nisn).then(showCopyStatus).catch(() => {});
+      }
+    }
+  }
+
+  function copyToClipboard() {
+    const nisn = document.getElementById("txtNisnResult").textContent;
+    if (!nisn || !navigator.clipboard) return;
+    navigator.clipboard.writeText(nisn).then(showCopyStatus);
+  }
+
+  function showCopyStatus() {
+    const status = document.getElementById("txtCopyStatus");
+    status.classList.remove("hidden");
+    setTimeout(() => status.classList.add("hidden"), 3000);
+  }
+
+  window.addEventListener("beforeunload", () => { stopScanner(); });
+</script>
+</body>
+</html>
