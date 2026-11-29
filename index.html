@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     @media print {
@@ -1630,7 +1630,7 @@
               </button>
             </td>
             <td class="p-3 text-center">
-              <canvas data-qr-nisn="${nisn}" class="w-16 h-16 mx-auto border rounded bg-white p-0.5"></canvas>
+              <div data-qr-nisn="${nisn}" class="w-16 h-16 mx-auto border rounded bg-white p-0.5 flex items-center justify-center overflow-hidden"></div>
             </td>
             <td class="p-3 text-center whitespace-nowrap space-x-2">
               <button type="button" onclick="openModalSiswa('${nisn}')" class="text-blue-600 hover:text-blue-800" title="Edit siswa">
@@ -2188,7 +2188,7 @@
               </div>
               <div class="flex items-center gap-3 my-2">
                 <div class="w-24 h-24 bg-white border rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 p-1">
-                  <canvas data-qr-nisn="${nisn}" class="w-full h-full"></canvas>
+                  <div data-qr-nisn="${nisn}" class="w-20 h-20 flex items-center justify-center overflow-hidden"></div>
                 </div>
                 <div class="overflow-hidden text-xs space-y-0.5">
                   <p class="font-bold text-slate-800 truncate">${teksAmanSIMAKOM(s.Nama || "")}</p>
