@@ -13,8 +13,20 @@
   <style>
     @media print {
       .no-print { display: none !important; }
-      body { background: #fff !important; }
-      .kartu-pelajar { break-inside: avoid; page-break-inside: avoid; }
+      body { background: #fff !important; margin: 0; padding: 0; }
+      #mainApp { display: block !important; }
+      main { padding: 0 !important; overflow: visible !important; }
+      #containerKartuPelajar {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 12px !important;
+      }
+      .kartu-pelajar {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        border: 1.5px solid #94a3b8 !important;
+      }
     }
     #appToast {
       position: fixed; right: 20px; bottom: 20px; z-index: 9999;
@@ -132,6 +144,15 @@
     }
     #loginView.simakom-login.hidden { display: none !important; }
     #mainApp.hidden { display: none !important; }
+
+    /* Pastikan QR canvas/img menyesuaikan wadah */
+    [data-qr-nisn] canvas,
+    [data-qr-nisn] img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+      display: block;
+    }
   </style>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 antialiased">
@@ -1630,7 +1651,7 @@
               </button>
             </td>
             <td class="p-3 text-center">
-              <div data-qr-nisn="${nisn}" class="w-16 h-16 mx-auto border rounded bg-white p-0.5 flex items-center justify-center overflow-hidden"></div>
+              <div data-qr-nisn="${nisn}" class="w-16 h-16 mx-auto border rounded bg-white p-1 flex items-center justify-center overflow-hidden"></div>
             </td>
             <td class="p-3 text-center whitespace-nowrap space-x-2">
               <button type="button" onclick="openModalSiswa('${nisn}')" class="text-blue-600 hover:text-blue-800" title="Edit siswa">
@@ -1643,29 +1664,9 @@
           </tr>`;
       }).join("");
 
-      renderSemuaCanvasQR(tbody);
+      // REVISI: Panggil renderSemuaQrCodeJs setelah elemen <div data-qr-nisn> masuk ke DOM
+      renderSemuaQrCodeJs(tbody, list);
     }
-
-    function renderSemuaCanvasQR(container) {
-  if (!container) return;
-  const canvases = container.querySelectorAll("canvas[data-qr-nisn]");
-  if (!canvases.length) return;
-
-  if (typeof QRCode === "undefined" || typeof QRCode.toCanvas !== "function") {
-    showToast("Library QRCode belum termuat. Periksa koneksi ke cdnjs/jsdelivr.", "warning", 4000);
-    return;
-  }
-
-  canvases.forEach(canvas => {
-    const nisn = String(canvas.getAttribute("data-qr-nisn") || "").replace(/\D/g, "").slice(0, 10);
-    if (!nisn) return;
-    QRCode.toCanvas(canvas, nisn, { width: 120, margin: 1 }, function(err) {
-      if (err) {
-        console.error("Gagal render QR NISN:", nisn, err);
-      }
-    });
-  });
-}
 
     function openModalSiswa(nisnEdit = null) {
       const modal = document.getElementById("modalSiswa");
@@ -2172,10 +2173,16 @@
       try {
         const res = await apiCall("getAllSiswa");
         if (res.status !== "success") return;
+        const listSiswa = res.data || [];
         const container = document.getElementById("containerKartuPelajar");
         const namaSekolah = teksAmanSIMAKOM((profilSekolahAktif && profilSekolahAktif.namaSekolah) || "NAMA SEKOLAH");
 
-        container.innerHTML = (res.data || []).map(s => {
+        if (!listSiswa.length) {
+          container.innerHTML = '<div class="col-span-full p-8 text-center text-slate-400 bg-white rounded-xl border">Belum ada data siswa untuk dicetak.</div>';
+          return;
+        }
+
+        container.innerHTML = listSiswa.map(s => {
           const nisn = teksAmanSIMAKOM(s.NISN || "");
           return `
             <div class="kartu-pelajar bg-white border-2 border-slate-300 rounded-xl p-4 shadow-sm flex flex-col justify-between relative overflow-hidden h-48 w-full">
@@ -2201,7 +2208,8 @@
             </div>`;
         }).join("");
 
-        renderSemuaCanvasQR(container);
+        // REVISI: Panggil renderSemuaQrCodeJs setelah elemen kartu masuk ke DOM
+        renderSemuaQrCodeJs(container, listSiswa);
       } catch (err) {
         showToast("Gagal memuat kartu pelajar: " + err.message, "error");
       }
@@ -2270,64 +2278,66 @@
         </div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
       popup.document.close();
     }
-function buatUrlQrFallback_(nisn, qrSheetUrl) {
-  if (qrSheetUrl && String(qrSheetUrl).trim().startsWith("http")) {
-    return String(qrSheetUrl).trim();
-  }
-  const clean = String(nisn || "").replace(/\D/g, "").slice(0, 10);
-  return clean
-    ? "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=" + encodeURIComponent(clean)
-    : "";
-}
 
-function renderSemuaQrCodeJs(container, daftarSiswa = []) {
-  if (!container) return;
-
-  const mapQrUrl = {};
-  (daftarSiswa || []).forEach(s => {
-    const clean = String(s.NISN || "").replace(/\D/g, "").slice(0, 10);
-    if (clean && s.QR_Code_URL) mapQrUrl[clean] = s.QR_Code_URL;
-  });
-
-  container.querySelectorAll("[data-qr-nisn]").forEach(el => {
-    const nisn = String(el.getAttribute("data-qr-nisn") || "").replace(/\D/g, "").slice(0, 10);
-    el.innerHTML = "";
-    if (!nisn) return;
-
-    const boxSize = Math.min(el.clientWidth || 64, el.clientHeight || 64);
-    const size = Math.max(40, boxSize - 4);
-
-    if (typeof QRCode === "function") {
-      try {
-        new QRCode(el, {
-          text: nisn,
-          width: size,
-          height: size,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        const generated = el.querySelector("canvas, img");
-        if (generated) {
-          generated.style.maxWidth = "100%";
-          generated.style.maxHeight = "100%";
-        }
-        return;
-      } catch (err) {
-        console.warn("qrcodejs gagal merender NISN:", nisn, err);
+    function buatUrlQrFallback_(nisn, qrSheetUrl) {
+      if (qrSheetUrl && String(qrSheetUrl).trim().startsWith("http")) {
+        return String(qrSheetUrl).trim();
       }
+      const clean = String(nisn || "").replace(/\D/g, "").slice(0, 10);
+      return clean
+        ? "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=" + encodeURIComponent(clean)
+        : "";
     }
 
-    const fallbackUrl = buatUrlQrFallback_(nisn, mapQrUrl[nisn]);
-    if (fallbackUrl) {
-      const img = document.createElement("img");
-      img.src = fallbackUrl;
-      img.alt = "QR " + nisn;
-      img.className = "w-full h-full object-contain";
-      el.appendChild(img);
+    function renderSemuaQrCodeJs(container, daftarSiswa = []) {
+      if (!container) return;
+
+      const mapQrUrl = {};
+      (daftarSiswa || []).forEach(s => {
+        const clean = String(s.NISN || "").replace(/\D/g, "").slice(0, 10);
+        if (clean && s.QR_Code_URL) mapQrUrl[clean] = s.QR_Code_URL;
+      });
+
+      container.querySelectorAll("[data-qr-nisn]").forEach(el => {
+        const nisn = String(el.getAttribute("data-qr-nisn") || "").replace(/\D/g, "").slice(0, 10);
+        el.innerHTML = "";
+        if (!nisn) return;
+
+        const boxSize = Math.min(el.clientWidth || 72, el.clientHeight || 72);
+        const size = Math.max(48, boxSize - 4);
+
+        if (typeof QRCode === "function") {
+          try {
+            new QRCode(el, {
+              text: nisn,
+              width: size,
+              height: size,
+              colorDark: "#0f172a",
+              colorLight: "#ffffff",
+              correctLevel: QRCode.CorrectLevel.M
+            });
+            const generated = el.querySelector("canvas, img");
+            if (generated) {
+              generated.style.maxWidth = "100%";
+              generated.style.maxHeight = "100%";
+            }
+            return;
+          } catch (err) {
+            console.warn("qrcodejs gagal merender NISN:", nisn, err);
+          }
+        }
+
+        const fallbackUrl = buatUrlQrFallback_(nisn, mapQrUrl[nisn]);
+        if (fallbackUrl) {
+          const img = document.createElement("img");
+          img.src = fallbackUrl;
+          img.alt = "QR " + nisn;
+          img.crossOrigin = "anonymous";
+          img.className = "w-full h-full object-contain";
+          el.appendChild(img);
+        }
+      });
     }
-  });
-}
   </script>
 </body>
 </html>
