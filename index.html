@@ -1128,7 +1128,7 @@
       try {
         const res = await apiCall("login", { nip, password });
         if (!res || res.status !== "success" || !res.user || !res.token) {
-          showToast((res && res.message) || "Login gagal.", "error");
+          showToast((res && res.message) || "Login gagal: respons server tidak valid.", "error", 4500);
           return;
         }
         simpanSesi(res.user, res.token);
@@ -1136,7 +1136,8 @@
         aktifkanDashboardSetelahLogin();
         showToast("Selamat datang, " + res.user.nama, "success");
       } catch (err) {
-        showToast(err.message || "Gagal terhubung ke server.", "error", 4500);
+        console.error("LOGIN ERROR:", err);
+        showToast("Gagal login: " + (err && err.message ? err.message : "Periksa URL GAS & izin deployment."), "error", 5000);
       } finally {
         btn.disabled = false;
         btn.innerHTML = labelAwal;
