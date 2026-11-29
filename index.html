@@ -1,255 +1,2101 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QR Scanner NISN - Komite Sekolah</title>
-
+  <title>SIMAKOM — Sistem Manajemen Administrasi Keuangan Komite</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- HTML5-QRCode untuk Scanner Kamera Langsung -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- QRCode Generator Lokal (tanpa bergantung API luar saat cetak kartu) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 
   <style>
-    #reader {
-      width: 100%;
-      border: none !important;
+    @media print {
+      body * { visibility: hidden !important; }
+      #sec-cetakKartu, #sec-cetakKartu * { visibility: visible !important; }
+      #sec-cetakKartu { position: absolute; left: 0; top: 0; width: 100%; }
+      .no-print { display: none !important; }
+      .kartu-pelajar { break-inside: avoid; page-break-inside: avoid; }
     }
-    #reader video {
-      border-radius: 12px;
+
+    /* NOTIFIKASI & KONFIRMASI */
+    #appToast {
+      position: fixed; top: 20px; right: 20px; z-index: 99999;
+      width: min(380px, calc(100% - 40px)); padding: 14px 18px;
+      border-radius: 12px; color: #fff; display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 8px 25px rgba(0,0,0,.22); opacity: 0; transform: translateY(-15px);
+      pointer-events: none; transition: all .25s ease; font-size: 13px;
     }
-    #reader__dashboard_section_csr button,
-    #reader__dashboard_section_swaplink {
-      margin: 6px;
+    #appToast.show { opacity: 1; transform: translateY(0); }
+    #appToast.success { background: #15803d; }
+    #appToast.error { background: #dc2626; }
+    #appToast.warning { background: #d97706; }
+    #appToast.info { background: #2563eb; }
+
+    #appConfirmModal {
+      display: none; position: fixed; inset: 0; z-index: 100000;
+      background: rgba(15, 23, 42, .62); align-items: center; justify-content: center; padding: 20px;
     }
-    #reader__status_span {
-      color: white !important;
+    #appConfirmModal.show { display: flex; }
+    #appConfirmModal .confirm-box {
+      background: #fff; width: 100%; max-width: 400px; border-radius: 16px;
+      padding: 24px; box-shadow: 0 15px 40px rgba(0,0,0,.25);
     }
+
+    #qrReader video { border-radius: 12px; width: 100% !important; }
+    #qrReader { border: none !important; }
+
+    .dashboard-finance > div:first-child {
+      background: linear-gradient(120deg,#fff 0%,#eff6ff 100%);
+      border: 1px solid #dbeafe; border-radius: 18px; padding: 18px 20px;
+    }
+    .dashboard-finance canvas { max-width: 100%; }
+    .nav-btn { border: 1px solid transparent; }
+    .nav-btn:hover { border-color: rgba(148,163,184,.18); }
+
+    /* SIMAKOM LOGIN THEME */
+    #loginView.simakom-login {
+      --fin-navy:#071525; --fin-navy2:#0b2034; --fin-green:#21d6a1;
+      --fin-gold:#d6b779; --fin-ink:#142235;
+      min-height:100vh; display:flex; align-items:center; justify-content:center;
+      padding:34px; color:#fff; background:
+        radial-gradient(ellipse at 14% 14%,rgba(22,190,154,.16),transparent 34%),
+        radial-gradient(ellipse at 84% 86%,rgba(42,115,180,.20),transparent 38%),
+        linear-gradient(135deg,#061321 0%,#0a1d30 48%,#102941 100%);
+      isolation:isolate;
+    }
+    #loginView .login-orb {position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none;z-index:-1}
+    #loginView .login-orb-one {width:440px;height:440px;top:-250px;right:8%;border:1px solid rgba(62,220,179,.13);box-shadow:0 0 0 42px rgba(62,220,179,.025),0 0 0 90px rgba(62,220,179,.018)}
+    #loginView .login-orb-two {width:360px;height:360px;bottom:-250px;left:5%;border:1px solid rgba(214,183,121,.14);box-shadow:0 0 0 45px rgba(214,183,121,.025)}
+    #loginView .login-shell {width:min(1120px,100%);min-height:670px;display:grid;grid-template-columns:1.08fr .92fr;border:1px solid rgba(255,255,255,.12);border-radius:30px;overflow:hidden;background:rgba(10,27,44,.76);box-shadow:0 35px 100px rgba(0,0,0,.42);backdrop-filter:blur(18px)}
+    #loginView .login-showcase {position:relative;overflow:hidden;padding:38px 42px 30px;background:linear-gradient(145deg,rgba(10,35,53,.98),rgba(7,24,40,.97));display:flex;flex-direction:column;justify-content:space-between}
+    #loginView .showcase-top,#loginView .showcase-brand {display:flex;align-items:center}
+    #loginView .showcase-top {justify-content:space-between;gap:12px}
+    #loginView .showcase-brand {gap:11px;font-size:15px;font-weight:900;letter-spacing:.19em}
+    #loginView .brand-mark {width:37px;height:37px;border-radius:12px;display:grid;place-items:center;color:#06251f;background:linear-gradient(135deg,#5af0c4,#b8f3d8);box-shadow:0 8px 25px rgba(33,214,161,.22)}
+    #loginView .secure-pill {font-size:9px;letter-spacing:.13em;font-weight:800;color:#9ed9c8;border:1px solid rgba(82,211,172,.25);background:rgba(33,214,161,.07);border-radius:99px;padding:9px 12px;white-space:nowrap}
+    #loginView .secure-pill i {margin-right:6px}
+    #loginView .showcase-copy {position:relative;z-index:2;margin-top:46px}
+    #loginView .eyebrow {font-size:9px;letter-spacing:.23em;color:#75dabb;font-weight:800;display:flex;align-items:center;gap:9px}
+    #loginView .eyebrow span {width:22px;height:2px;background:#36d9aa;box-shadow:0 0 12px #36d9aa}
+    #loginView .showcase-copy h1 {font-size:clamp(32px,3.5vw,46px);line-height:1.13;letter-spacing:-.045em;font-weight:850;margin:18px 0 14px;color:#f6fbff}
+    #loginView .showcase-copy h1 em {font-style:normal;color:#62e1bd}
+    #loginView .showcase-copy p {max-width:390px;color:#9db2c2;font-size:13px;line-height:1.8;margin:0}
+    #loginView .finance-visual {height:255px;position:relative;margin:12px 0 8px}
+    #loginView .visual-glow {position:absolute;width:300px;height:200px;left:50%;top:25px;transform:translateX(-50%);background:rgba(29,194,151,.12);filter:blur(55px);border-radius:50%}
+    #loginView .visual-grid {position:absolute;inset:0;opacity:.16;background-image:linear-gradient(rgba(125,198,187,.24) 1px,transparent 1px),linear-gradient(90deg,rgba(125,198,187,.24) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,transparent,black 20%,black 80%,transparent)}
+    #loginView .chart-card {position:absolute;left:50%;top:20px;transform:translateX(-50%) rotate(-2deg);width:min(370px,80%);padding:18px 20px 14px;border-radius:17px;border:1px solid rgba(164,222,210,.19);background:linear-gradient(145deg,rgba(28,57,72,.94),rgba(12,35,51,.96));box-shadow:0 22px 55px rgba(0,0,0,.36)}
+    #loginView .chart-card-head {display:flex;justify-content:space-between;align-items:center}
+    #loginView .chart-card-head div {display:flex;flex-direction:column;gap:4px}
+    #loginView .chart-kicker {font-size:8px;letter-spacing:.18em;color:#82b9ad;font-weight:800}
+    #loginView .chart-card-head strong {font-size:13px;color:#e9f6f3}
+    #loginView .chart-icon {width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#5be0b8;background:rgba(44,208,159,.12)}
+    #loginView .chart-placeholder {height:115px;display:flex;gap:12px;padding-top:15px}
+    #loginView .chart-y-labels {display:flex;flex-direction:column;justify-content:space-between;color:#71918e;font-size:7px;padding-bottom:3px}
+    #loginView .chart-bars {height:100%;flex:1;display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid rgba(177,221,211,.2);background:repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(177,221,211,.10) 31px)}
+    #loginView .chart-bars i {flex:1;display:block;min-width:7px;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,#67e8c2,rgba(31,175,143,.25))}
+    #loginView .chart-legend {display:flex;justify-content:space-between;gap:8px;margin-top:10px;color:#789b9a;font-size:8px}
+    #loginView .chart-legend span:first-child {display:flex;align-items:center;gap:6px}
+    #loginView .chart-legend i {width:6px;height:6px;border-radius:50%;background:#5ce0b7}
+    #loginView .float-chip {position:absolute;z-index:3;display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:12px;background:rgba(17,47,62,.94);border:1px solid rgba(147,213,196,.18);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+    #loginView .chip-left {left:0;top:42px} #loginView .chip-right {right:0;bottom:20px}
+    #loginView .chip-icon {width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:rgba(47,205,158,.13);color:#63e3bd;font-size:12px}
+    #loginView .float-chip span:last-child {display:flex;flex-direction:column;gap:3px}
+    #loginView .float-chip small {font-size:7px;letter-spacing:.15em;color:#80b9aa;font-weight:800}
+    #loginView .float-chip b {font-size:9px;color:#e5f4ef;white-space:nowrap}
+    #loginView .showcase-bottom {display:flex;align-items:center;gap:12px;position:relative;z-index:2}
+    #loginView .trust-icon {width:34px;height:34px;display:grid;place-items:center;border-radius:11px;color:#75e1bd;background:rgba(33,214,161,.1);border:1px solid rgba(33,214,161,.18)}
+    #loginView .showcase-bottom div:last-child {display:flex;flex-direction:column;gap:3px}
+    #loginView .showcase-bottom strong {font-size:10px;color:#dcece8}
+    #loginView .showcase-bottom span {font-size:9px;color:#829eaa}
+    #loginView .showcase-decoration {position:absolute;right:27px;bottom:24px;font-size:8px;letter-spacing:.17em;color:rgba(157,190,190,.28);font-weight:800}
+    #loginView .showcase-decoration span {color:#4bd6ad}
+    #loginView .login-form-panel {background:linear-gradient(155deg,#f8fbfc 0%,#edf3f5 100%);color:var(--fin-ink);display:flex;align-items:center;justify-content:center;padding:44px 48px}
+    #loginView .login-form-inner {width:100%;max-width:365px}
+    #loginView .login-logo-wrap {display:flex;justify-content:center;margin-bottom:22px}
+    #loginView .login-logo {width:76px;height:76px;padding:8px;border-radius:22px;background:#fff;border:1px solid #e1e9eb;box-shadow:0 12px 28px rgba(17,51,64,.09);display:flex;align-items:center;justify-content:center}
+    #loginView .login-logo img {width:100%;height:100%;object-fit:contain}
+    #loginView .logo-fallback {width:100%;height:100%;align-items:center;justify-content:center;color:#138b70;font-size:32px}
+    #loginView .login-heading {text-align:center;margin-bottom:30px}
+    #loginView .login-overline {font-size:9px;letter-spacing:.25em;color:#159b79;font-weight:900}
+    #loginView .login-heading h2 {font-size:28px;line-height:1.2;font-weight:850;letter-spacing:-.04em;color:#102638;margin:8px 0 8px}
+    #loginView .login-heading p {font-size:12px;line-height:1.7;color:#72818c;margin:0}
+    #loginView .simakom-login-form {display:flex;flex-direction:column;gap:18px}
+    #loginView .login-field label {display:block;font-size:9px;letter-spacing:.15em;font-weight:900;color:#506371;margin:0 0 8px 2px}
+    #loginView .login-input-wrap {height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;border:1px solid #dce5e8;border-radius:13px;background:#fff;transition:all .2s}
+    #loginView .login-input-wrap:focus-within {border-color:#27b991;box-shadow:0 0 0 4px rgba(39,185,145,.12)}
+    #loginView .login-input-wrap>i {width:16px;text-align:center;color:#159b79;font-size:14px}
+    #loginView .login-input-wrap input {width:100%;min-width:0;border:0;outline:0;background:transparent;color:#183244;font-size:13px;font-weight:600}
+    #loginView .simakom-login-button {height:52px;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px;border:0;border-radius:13px;color:#06271f;background:linear-gradient(105deg,#4ce0b3,#20b88f 58%,#159a7c);font-size:13px;font-weight:900;letter-spacing:.03em;box-shadow:0 12px 24px rgba(25,174,134,.24);transition:all .2s;cursor:pointer}
+    #loginView .simakom-login-button:hover {transform:translateY(-2px);box-shadow:0 16px 28px rgba(25,174,134,.31)}
+    #loginView .simakom-login-button:disabled {opacity:.65;cursor:not-allowed;transform:none}
+    #loginView .login-help {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;color:#87959d;font-size:10px}
+    #loginView .login-help i {color:#159b79}
+    #loginView .login-copyright {display:flex;flex-direction:column;gap:6px;text-align:center;border-top:1px solid #dfe7e9;margin-top:28px;padding-top:16px;color:#9aa6ac;font-size:9px}
+    @media(max-width:850px) {
+      #loginView.simakom-login {padding:16px;align-items:flex-start}
+      #loginView .login-shell {max-width:520px;min-height:0;grid-template-columns:1fr;border-radius:24px;margin:auto}
+      #loginView .login-showcase {padding:24px;min-height:310px}
+      #loginView .showcase-copy {margin-top:24px}
+      #loginView .showcase-copy h1 {font-size:30px}
+      #loginView .finance-visual {height:185px}
+      #loginView .showcase-decoration {display:none}
+      #loginView .login-form-panel {padding:32px 24px}
+    }
+    #loginView.simakom-login.hidden { display:none !important; }
+    #mainApp.hidden { display:none !important; }
   </style>
 </head>
+<body class="bg-slate-100 font-sans text-slate-800 antialiased">
 
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-between p-4">
+  <!-- ==================== 1. HALAMAN LOGIN ==================== -->
+  <div id="loginView" class="simakom-login min-h-screen relative overflow-hidden">
+    <div class="login-orb login-orb-one"></div>
+    <div class="login-orb login-orb-two"></div>
+    <div class="login-shell">
+      <section class="login-showcase">
+        <div class="showcase-top">
+          <div class="showcase-brand">
+            <span class="brand-mark"><i class="fa-solid fa-chart-line"></i></span>
+            <span>SIMAKOM</span>
+          </div>
+          <span class="secure-pill"><i class="fa-solid fa-shield-halved"></i> SISTEM TERLINDUNGI</span>
+        </div>
 
-  <header class="w-full max-w-md text-center py-4 border-b border-slate-800">
-    <div class="inline-flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl mb-2 text-white">
-      <i class="fa-solid fa-qrcode text-2xl"></i>
+        <div class="showcase-copy">
+          <div class="eyebrow"><span></span> FINANCIAL MANAGEMENT SYSTEM</div>
+          <h1>Kelola Keuangan.<br><em>Bangun Kepercayaan.</em></h1>
+          <p>Platform administrasi keuangan komite sekolah yang terintegrasi, transparan, dan cepat diakses.</p>
+        </div>
+
+        <div class="finance-visual" aria-hidden="true">
+          <div class="visual-glow"></div>
+          <div class="visual-grid"></div>
+          <div class="chart-card">
+            <div class="chart-card-head">
+              <div><span class="chart-kicker">FINANCIAL OVERVIEW</span><strong>Ringkasan Keuangan</strong></div>
+              <span class="chart-icon"><i class="fa-solid fa-arrow-trend-up"></i></span>
+            </div>
+            <div class="chart-placeholder">
+              <div class="chart-y-labels"><span>100%</span><span>75%</span><span>50%</span><span>25%</span></div>
+              <div class="chart-bars">
+                <i style="height:34%"></i><i style="height:48%"></i><i style="height:41%"></i>
+                <i style="height:62%"></i><i style="height:55%"></i><i style="height:78%"></i>
+                <i style="height:68%"></i><i style="height:92%"></i><i style="height:82%"></i>
+                <i style="height:100%"></i>
+              </div>
+            </div>
+            <div class="chart-legend"><span><i></i> Administrasi terpantau</span><span>SIMAKOM • 2026</span></div>
+          </div>
+          <div class="float-chip chip-left"><span class="chip-icon"><i class="fa-solid fa-wallet"></i></span><span><small>FINANCE</small><b>Lebih Terorganisir</b></span></div>
+          <div class="float-chip chip-right"><span class="chip-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span><span><small>REPORTING</small><b>Laporan Terintegrasi</b></span></div>
+        </div>
+
+        <div class="showcase-bottom">
+          <div class="trust-icon"><i class="fa-solid fa-lock"></i></div>
+          <div><strong>Data tersimpan dengan aman</strong><span>Sesi terenkripsi token & hak akses terpisah.</span></div>
+        </div>
+        <div class="showcase-decoration">SIMAKOM<span> / </span>FINANCE PORTAL</div>
+      </section>
+
+      <section class="login-form-panel">
+        <div class="login-form-inner">
+          <div class="login-logo-wrap">
+            <div class="login-logo">
+              <img src="https://lh3.googleusercontent.com/d/1rX9NjMr9gXDO8vlHfT8tlsn_EeVgcS74"
+                   alt="Logo SIMAKOM"
+                   onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex';">
+              <div id="logoFallback" class="logo-fallback" style="display:none"><i class="fa-solid fa-school"></i></div>
+            </div>
+          </div>
+          <div class="login-heading">
+            <span class="login-overline">WELCOME BACK</span>
+            <h2>Selamat Datang</h2>
+            <p>Silakan masuk untuk melanjutkan ke sistem administrasi keuangan.</p>
+          </div>
+
+          <form id="loginForm" onsubmit="handleLogin(event)" class="simakom-login-form">
+            <div class="login-field">
+              <label for="loginNip">NAMA PENGGUNA</label>
+              <div class="login-input-wrap">
+                <i class="fa-regular fa-user"></i>
+                <input type="text" id="loginNip" required autocomplete="username" placeholder="Masukkan NIP / username">
+              </div>
+            </div>
+            <div class="login-field">
+              <label for="loginPassword">KATA SANDI</label>
+              <div class="login-input-wrap">
+                <i class="fa-solid fa-key"></i>
+                <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Masukkan kata sandi">
+              </div>
+            </div>
+            <button type="submit" id="btnLogin" class="simakom-login-button">
+              <span>Masuk ke SIMAKOM</span><i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </form>
+
+          <div class="login-help"><i class="fa-solid fa-circle-info"></i><span>Gunakan akun yang telah terdaftar pada sistem.</span></div>
+          <div class="login-copyright">
+            <span>SIMAKOM — Sistem Manajemen Administrasi Keuangan Komite</span>
+            <span>Copyright &copy; 2026. opit_espero. All Rights Reserved.</span>
+          </div>
+        </div>
+      </section>
     </div>
-    <h1 class="text-xl font-bold">Scanner QR NISN</h1>
-    <p class="text-xs text-slate-400 mt-1">Komite Sekolah - Pemindai Cepat</p>
-  </header>
+  </div>
 
-  <main class="w-full max-w-md flex-1 flex flex-col items-center justify-center my-4 space-y-4">
+  <!-- ==================== 2. MAIN APP ==================== -->
+  <div id="mainApp" class="hidden min-h-screen flex flex-col md:flex-row">
 
-    <div class="w-full bg-slate-800 border-2 border-slate-700 rounded-2xl p-3 shadow-xl">
-      <div id="reader" class="w-full overflow-hidden rounded-xl bg-slate-950"></div>
-    </div>
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col justify-between no-print">
+      <div>
+        <div class="p-5 border-b border-slate-800 flex items-center space-x-3">
+          <div class="w-10 h-10 bg-white rounded-xl p-1.5 flex items-center justify-center shadow-md overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/d/1rX9NjMr9gXDO8vlHfT8tlsn_EeVgcS74" alt="Logo" class="w-full h-full object-contain" onerror="this.style.display='none'">
+          </div>
+          <div>
+            <h1 class="font-bold text-sm leading-tight text-slate-100">SIMAKOM</h1>
+            <span class="text-[11px] text-blue-400 font-semibold" id="appTahunPelajaran">TP .../...</span>
+          </div>
+        </div>
 
-    <div id="statusBox" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-center">
-      Tekan tombol Aktifkan Kamera untuk memulai pemindaian.
-    </div>
+        <div class="p-4 bg-slate-800/60 m-3 rounded-xl border border-slate-700/50 flex items-center space-x-3">
+          <div class="w-9 h-9 bg-slate-700 text-slate-300 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <div class="overflow-hidden">
+            <p class="text-xs font-bold text-white truncate" id="sessionNama">User</p>
+            <p class="text-[10px] text-slate-400 capitalize" id="sessionRole">Role</p>
+          </div>
+        </div>
 
-    <div class="flex gap-2 w-full">
-      <button id="btnStart" onclick="startScanner()"
-        class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold">
-        <i class="fa-solid fa-camera mr-2"></i>Aktifkan Kamera
-      </button>
+        <nav class="px-3 py-2 space-y-1 text-sm font-medium">
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-chart-line w-5"></i><span>Dashboard</span>
+          </button>
+          <button onclick="switchTab('trxMasuk')" id="nav-trxMasuk" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-qrcode w-5"></i><span>Transaksi Masuk</span>
+          </button>
+          <button onclick="switchTab('trxKeluar')" id="nav-trxKeluar" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-hand-holding-dollar w-5"></i><span>Transaksi Keluar</span>
+          </button>
+          <button onclick="switchTab('dataSiswa')" id="nav-dataSiswa" class="nav-btn admin-only hidden w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-user-graduate w-5"></i><span>Data Siswa</span>
+          </button>
+          <button onclick="switchTab('rekapitulasi')" id="nav-rekapitulasi" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-file-invoice-dollar w-5"></i><span>Rekap & Laporan</span>
+          </button>
+          <button onclick="switchTab('cetakKartu')" id="nav-cetakKartu" class="nav-btn admin-only hidden w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-id-badge w-5"></i><span>Cetak Kartu Siswa</span>
+          </button>
+          <button onclick="switchTab('pengaturan')" id="nav-pengaturan" class="nav-btn admin-only hidden w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i class="fa-solid fa-gears w-5"></i><span>Pengaturan</span>
+          </button>
+        </nav>
+      </div>
 
-      <button id="btnStop" onclick="stopScanner()"
-        class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-semibold hidden">
-        <i class="fa-solid fa-stop mr-2"></i>Matikan Kamera
-      </button>
-    </div>
-
-    <div id="resultBox" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-4 hidden">
-      <span class="text-xs font-semibold text-emerald-400 uppercase">Hasil Scan NISN:</span>
-      <div class="flex items-center justify-between gap-2 mt-2">
-        <span id="txtNisnResult" class="text-xl font-bold break-all"></span>
-        <button onclick="copyToClipboard()"
-          class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs whitespace-nowrap">
-          <i class="fa-solid fa-copy mr-1"></i>Salin
+      <div class="p-3 border-t border-slate-800">
+        <button onclick="handleLogout()" class="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium transition duration-200">
+          <i class="fa-solid fa-right-from-bracket"></i><span>Keluar</span>
         </button>
       </div>
-      <p id="txtCopyStatus" class="text-xs text-emerald-400 mt-2 hidden">
-        NISN berhasil disalin!
-      </p>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+
+      <!-- SECTION 1: DASHBOARD -->
+      <section id="sec-dashboard" class="tab-content space-y-6 dashboard-finance">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Ringkasan Keuangan</h2>
+            <p class="text-xs text-slate-500">Statistik real-time keuangan Komite Sekolah</p>
+          </div>
+          <div class="flex items-center space-x-2 bg-white p-2 rounded-xl shadow-sm border border-slate-200">
+            <label class="text-xs font-semibold text-slate-500 pl-2">Filter Tanggal:</label>
+            <input type="date" id="filterTanggalDash" onchange="loadDashboardData()" class="text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <button onclick="resetFilterDashboard()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 rounded-lg transition">Reset</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-gradient-to-br from-emerald-500 to-teal-700 text-white p-6 rounded-2xl shadow-xl shadow-emerald-900/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-100">Total Masuk</span>
+              <i class="fa-solid fa-wallet text-2xl opacity-80"></i>
+            </div>
+            <h3 class="text-2xl font-bold mt-2" id="dashTotalMasuk">Rp 0</h3>
+            <p class="text-[11px] text-emerald-100 mt-1"><i class="fa-solid fa-arrow-up mr-1"></i>Penerimaan Sukarela/Daftar Ulang</p>
+          </div>
+
+          <div class="bg-gradient-to-br from-rose-500 to-red-700 text-white p-6 rounded-2xl shadow-xl shadow-rose-900/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-rose-100">Total Keluar</span>
+              <i class="fa-solid fa-receipt text-2xl opacity-80"></i>
+            </div>
+            <h3 class="text-2xl font-bold mt-2" id="dashTotalKeluar">Rp 0</h3>
+            <p class="text-[11px] text-rose-100 mt-1"><i class="fa-solid fa-arrow-down mr-1"></i>Pengeluaran/Setor Bank</p>
+          </div>
+
+          <div class="bg-gradient-to-br from-blue-700 to-indigo-900 text-white p-6 rounded-2xl shadow-xl shadow-blue-900/15">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-blue-100">Saldo Kas</span>
+              <i class="fa-solid fa-scale-balanced text-2xl opacity-80"></i>
+            </div>
+            <h3 class="text-2xl font-bold mt-2" id="dashSaldo">Rp 0</h3>
+            <p class="text-[11px] text-blue-100 mt-1"><i class="fa-solid fa-circle-check mr-1"></i>Sisa Anggaran Komite</p>
+          </div>
+
+          <div class="bg-gradient-to-br from-amber-500 to-orange-700 text-white p-6 rounded-2xl shadow-xl shadow-amber-900/10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-amber-100">Siswa Membayar</span>
+              <i class="fa-solid fa-users text-2xl opacity-80"></i>
+            </div>
+            <h3 class="text-2xl font-bold mt-2" id="dashSiswaMembayar">0</h3>
+            <p class="text-[11px] text-amber-100 mt-1"><i class="fa-solid fa-user-check mr-1"></i>Siswa Teridentifikasi</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h4 class="font-bold text-slate-700 mb-4 flex items-center"><i class="fa-solid fa-chart-bar text-blue-600 mr-2"></i>Grafik Pemasukan Harian</h4>
+          <div class="h-64">
+            <canvas id="chartPemasukan"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h4 class="font-bold text-slate-700 mb-1 flex items-center">
+            <i class="fa-solid fa-chart-column text-emerald-600 mr-2"></i>
+            Grafik Penerimaan dan Pengeluaran Bulanan
+          </h4>
+          <p id="labelTahunGrafik" class="text-xs text-slate-500 mb-3"></p>
+          <div class="h-80">
+            <canvas id="chartBulanan"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: TRANSAKSI MASUK (SCANNER QR BUILT-IN DI GITHUB PAGES) -->
+      <section id="sec-trxMasuk" class="tab-content hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-800">Transaksi Masuk</h2>
+          <p class="text-xs text-slate-500">Pencatatan iuran/pembayaran siswa berbasis QR Code atau NISN</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- QR Scanner Langsung di Halaman (Tanpa Popup) -->
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center justify-between text-center space-y-3">
+            <div class="w-full">
+              <div class="inline-flex items-center justify-center w-11 h-11 bg-blue-50 text-blue-600 rounded-full mb-2">
+                <i class="fa-solid fa-qrcode text-xl"></i>
+              </div>
+              <h3 class="font-bold text-slate-700 text-sm">Scanner QR Kamera</h3>
+              <p class="text-[11px] text-slate-500">Arahkan kamera ke kartu siswa untuk mengisi NISN otomatis.</p>
+            </div>
+
+            <div class="w-full bg-slate-950 rounded-xl overflow-hidden min-h-[210px] flex items-center justify-center border border-slate-800">
+              <div id="qrReader" class="w-full"></div>
+              <div id="qrIdlePlaceholder" class="text-slate-400 text-xs p-6">
+                <i class="fa-solid fa-camera text-2xl mb-2 block text-slate-500"></i>
+                Kamera nonaktif
+              </div>
+            </div>
+
+            <p id="qrStatusText" class="text-[11px] text-slate-500">Klik tombol di bawah untuk mengaktifkan kamera.</p>
+
+            <div class="flex gap-2 w-full">
+              <button type="button" id="btnStartQr" onclick="startInlineScanner()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-2.5 rounded-xl text-xs transition shadow">
+                <i class="fa-solid fa-camera mr-1.5"></i> Aktifkan Kamera
+              </button>
+              <button type="button" id="btnStopQr" onclick="stopInlineScanner()" class="hidden flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold px-3 py-2.5 rounded-xl text-xs transition shadow">
+                <i class="fa-solid fa-stop mr-1.5"></i> Matikan Kamera
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Transaksi Masuk -->
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <form id="formTrxMasuk" onsubmit="handleSaveTrxMasuk(event)" class="space-y-4">
+              <div class="flex gap-2">
+                <div class="flex-1">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">NISN Siswa *</label>
+                  <input id="trxNisn" type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" autocomplete="off" required placeholder="Masukkan 10 digit NISN" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div class="self-end">
+                  <button type="button" onclick="cariSiswaByNISN()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+                    <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-xs">
+                <div><span class="text-slate-400 block">Nama:</span><span id="lblNama" class="font-bold text-slate-700">-</span></div>
+                <div><span class="text-slate-400 block">Kelas / Absen:</span><span id="lblKelas" class="font-bold text-slate-700">-</span></div>
+                <div><span class="text-slate-400 block">Orang Tua:</span><span id="lblOrtu" class="font-bold text-slate-700">-</span></div>
+                <div><span class="text-slate-400 block">Alamat:</span><span id="lblAlamat" class="font-bold text-slate-700 truncate block">-</span></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Pembayaran *</label>
+                  <select id="trxJenis" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="Sumbangan Sukarela">Sumbangan Sukarela</option>
+                    <option value="Daftar Ulang">Daftar Ulang</option>
+                    <option value="Lainnya">Lainnya...</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Total Pembayaran (Rp) *</label>
+                  <input type="number" id="trxNominal" required min="0" placeholder="Terisi otomatis" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                  <p id="trxNominalInfo" class="text-[10px] text-slate-500 mt-1">Sumbangan sukarela dihitung dari nominal bulanan siswa × jumlah bulan.</p>
+                </div>
+
+                <div id="trxKeteranganWrap" class="sm:col-span-2 hidden">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan Pembayaran Lainnya *</label>
+                  <input type="text" id="trxKeterangan" maxlength="150" placeholder="Contoh: Pembayaran Uang Gedung" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Bulan Pembayaran (Januari - Desember)</label>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Jan" class="chk-bulan"><span>Januari</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Feb" class="chk-bulan"><span>Februari</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Mar" class="chk-bulan"><span>Maret</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Apr" class="chk-bulan"><span>April</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Mei" class="chk-bulan"><span>Mei</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Jun" class="chk-bulan"><span>Juni</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Jul" class="chk-bulan"><span>Juli</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Agt" class="chk-bulan"><span>Agustus</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Sep" class="chk-bulan"><span>September</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Okt" class="chk-bulan"><span>Oktober</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Nov" class="chk-bulan"><span>November</span></label>
+                  <label class="flex items-center space-x-1 text-xs bg-slate-50 border p-1.5 rounded cursor-pointer hover:bg-slate-100"><input type="checkbox" value="Des" class="chk-bulan"><span>Desember</span></label>
+                </div>
+              </div>
+
+              <div class="pt-2">
+                <button type="submit" id="btnSaveTrxMasuk" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow transition">
+                  <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Transaksi & Cetak Kwitansi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: TRANSAKSI KELUAR -->
+      <section id="sec-trxKeluar" class="tab-content hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-800">Transaksi Keluar</h2>
+          <p class="text-xs text-slate-500">Pencatatan penggunaan dana & setor bank komite</p>
+        </div>
+
+        <div class="max-w-2xl bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <form id="formTrxKeluar" onsubmit="handleSaveTrxKeluar(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Keperluan *</label>
+              <select id="keluarKeperluan" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="Setor Bank">Setor Bank</option>
+                <option value="Setor Bendahara">Setor Bendahara</option>
+                <option value="Belanja Operational">Belanja Operational</option>
+                <option value="Penggunaan Lain-Lain">Penggunaan Lain-Lain</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Rincian / Keterangan *</label>
+              <input type="text" id="keluarRincian" required placeholder="Contoh: Pembelian ATK Sekretariat" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Uang (Rp) *</label>
+                <input type="number" id="keluarJumlah" required min="1" placeholder="Nominal Rp" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Penerima Uang *</label>
+                <input type="text" id="keluarPenerima" required placeholder="Nama Penerima" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Unggah Bukti Transaksi (Foto/PDF, Maks 5 MB)</label>
+              <input type="file" id="keluarFile" accept="image/*,application/pdf" class="w-full text-xs text-slate-500 border border-slate-300 rounded-lg p-2 bg-slate-50">
+            </div>
+
+            <button type="submit" id="btnSaveTrxKeluar" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-lg shadow transition">
+              <i class="fa-solid fa-paper-plane mr-2"></i> Simpan Transaksi Keluar
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 4: DATA SISWA -->
+      <section id="sec-dataSiswa" class="tab-content hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Master Data Siswa</h2>
+            <p class="text-xs text-slate-500">Kelola data siswa, tarif sukarela per bulan, dan QR Code NISN.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openModalSiswa()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition">
+              <i class="fa-solid fa-user-plus mr-1.5"></i> Tambah Siswa
+            </button>
+            <button type="button" onclick="generateSemuaQrSiswa()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition">
+              <i class="fa-solid fa-qrcode mr-1.5"></i> Sinkronkan QR Sheet
+            </button>
+            <label class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-semibold shadow transition cursor-pointer flex items-center">
+              <i class="fa-solid fa-file-excel mr-1.5"></i> Import Excel/CSV
+              <input type="file" id="fileImportSiswa" accept=".xlsx, .xls, .csv" onchange="prosesImportExcel(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-2 items-center justify-between">
+          <input type="text" id="searchSiswaInput" oninput="filterTabelSiswa()" placeholder="Cari NISN, Nama, atau Kelas..." class="w-full sm:w-80 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <span id="lblJumlahSiswa" class="text-xs text-slate-500 font-medium">0 siswa</span>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3">NISN</th>
+                <th class="p-3">Nama Siswa</th>
+                <th class="p-3">L/P</th>
+                <th class="p-3">Kelas</th>
+                <th class="p-3">Absen</th>
+                <th class="p-3">Orang Tua</th>
+                <th class="p-3 text-right">Sukarela/Bulan</th>
+                <th class="p-3 text-center">QR Code</th>
+                <th class="p-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tblBodySiswa" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 5: PENGATURAN -->
+      <section id="sec-pengaturan" class="tab-content hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-800">Pengaturan Sistem</h2>
+          <p class="text-xs text-slate-500">Akses khusus Administrator</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h3 class="font-bold text-slate-700 text-sm flex items-center"><i class="fa-solid fa-school mr-2 text-blue-600"></i>Profil Sekolah</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
+              <input type="text" id="profilNamaSekolah" maxlength="180" placeholder="Nama lengkap sekolah" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">NPSN</label>
+              <input type="text" id="profilNpsn" maxlength="20" placeholder="Nomor Pokok Sekolah Nasional" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
+              <textarea id="profilAlamatSekolah" rows="2" maxlength="500" placeholder="Alamat lengkap sekolah" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button onclick="simpanProfilSekolah()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition">
+              <i class="fa-solid fa-floppy-disk mr-2"></i>Simpan Profil Sekolah
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h3 class="font-bold text-slate-700 text-sm flex items-center"><i class="fa-solid fa-calendar-days mr-2 text-blue-600"></i>Pengaturan Tahun Pelajaran Aktif</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tahun Pelajaran Berjalan</label>
+              <div class="flex gap-2">
+                <input type="text" id="inputTahunPelajaran" placeholder="Contoh: 2026/2027" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="saveTahunPelajaran()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-semibold transition">Simpan</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h3 class="font-bold text-rose-600 text-sm flex items-center"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Reset Database</h3>
+            <p class="text-xs text-slate-600">Mengosongkan seluruh data Siswa, Transaksi Masuk, dan Transaksi Keluar. Data Pengguna dan Pengaturan tidak dihapus.</p>
+            <button onclick="handleResetDatabase()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition">
+              <i class="fa-solid fa-trash-can mr-1"></i> Reset Seluruh Database
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: REKAPITULASI & LAPORAN -->
+      <section id="sec-rekapitulasi" class="tab-content hidden space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Rekapitulasi & Laporan Keuangan</h2>
+            <p class="text-xs text-slate-500">Seluruh transaksi masuk dan keluar berdasarkan rentang tanggal; tersedia ekspor Excel dan PDF</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportLaporanExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center shadow">
+              <i class="fa-solid fa-file-excel mr-1.5 text-sm"></i> Export Excel
+            </button>
+            <button onclick="cetakLaporanPDF()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center shadow">
+              <i class="fa-solid fa-file-pdf mr-1.5 text-sm"></i> Cetak PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Laporan Individu Siswa -->
+        <div class="bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-5 md:p-6 rounded-2xl shadow-lg text-white space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-user-graduate text-xl text-cyan-300"></i></div>
+            <div><h3 class="font-bold text-base">Laporan Pembayaran Individu Siswa</h3><p class="text-xs text-blue-200">Cari berdasarkan NISN untuk melihat riwayat pembayaran siswa.</p></div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="laporanIndividuNisn" type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" autocomplete="off" oninput="jadwalkanCariLaporanIndividu()" placeholder="Masukkan NISN siswa (10 digit)" class="flex-1 px-4 py-3 rounded-xl bg-white text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-cyan-400/30">
+            <button type="button" onclick="cariLaporanIndividu()" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition"><i class="fa-solid fa-magnifying-glass mr-2"></i>Cari Siswa</button>
+          </div>
+          <div id="laporanIndividuHasil" class="hidden bg-white text-slate-800 rounded-xl p-4 space-y-3">
+            <div id="laporanIndividuIdentitas" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+              <div><p class="text-[10px] text-slate-500 uppercase font-bold">Total Pembayaran Tercatat</p><p id="laporanIndividuTotal" class="text-xl font-extrabold text-emerald-700">Rp 0</p><p id="laporanIndividuJumlah" class="text-[10px] text-slate-500">0 transaksi</p></div>
+              <button type="button" onclick="cetakLaporanIndividuPDF()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-pdf mr-2"></i>Cetak / Simpan PDF</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-100 text-slate-600"><tr><th class="p-2">No.</th><th class="p-2">Tanggal</th><th class="p-2">Jenis Pembayaran</th><th class="p-2">Bulan</th><th class="p-2 text-right">Nominal</th></tr></thead>
+                <tbody id="laporanIndividuBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <p id="laporanIndividuStatus" class="text-xs text-blue-200">Masukkan NISN, lalu klik Cari Siswa.</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3"><i class="fa-solid fa-filter mr-1 text-blue-600"></i>Filter Laporan</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Mulai</label>
+              <input type="date" id="fltTglMulai" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Selesai</label>
+              <input type="date" id="fltTglSelesai" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-blue-500 focus:outline-none">
+            </div>
+          </div>
+          <div class="mt-4 flex justify-end space-x-2">
+            <button onclick="resetFilterLaporan()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs transition">Reset</button>
+            <button id="btnFilterLaporan" onclick="loadLaporanData()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs transition shadow"><i class="fa-solid fa-magnifying-glass mr-1"></i> Terapkan Filter</button>
+          </div>
+        </div>
+
+        <div id="areaCetakLaporan" class="space-y-6">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+            <h3 class="font-bold text-slate-700 text-sm mb-3 flex justify-between items-center">
+              <span><i class="fa-solid fa-circle-arrow-down text-emerald-600 mr-2"></i>Rincian Pemasukan</span>
+              <span class="text-xs font-normal text-slate-500">Total: <b id="lblTotalMasukLaporan" class="text-emerald-600">Rp 0</b></span>
+            </h3>
+            <div class="overflow-x-auto">
+              <table id="tblMasukLaporan" class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                  <tr>
+                    <th class="p-2">No. Trx</th>
+                    <th class="p-2">Tanggal</th>
+                    <th class="p-2">NISN</th>
+                    <th class="p-2">Nama</th>
+                    <th class="p-2">Kelas</th>
+                    <th class="p-2">Jenis Bayar</th>
+                    <th class="p-2">Keterangan</th>
+                    <th class="p-2">Bulan</th>
+                    <th class="p-2 text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyMasukLaporan" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+            <h3 class="font-bold text-slate-700 text-sm mb-3 flex justify-between items-center">
+              <span><i class="fa-solid fa-circle-arrow-up text-rose-600 mr-2"></i>Rincian Pengeluaran</span>
+              <span class="text-xs font-normal text-slate-500">Total: <b id="lblTotalKeluarLaporan" class="text-rose-600">Rp 0</b></span>
+            </h3>
+            <div class="overflow-x-auto">
+              <table id="tblKeluarLaporan" class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                  <tr>
+                    <th class="p-2">No. Trx</th>
+                    <th class="p-2">Tanggal</th>
+                    <th class="p-2">Keperluan</th>
+                    <th class="p-2">Rincian</th>
+                    <th class="p-2">Penerima</th>
+                    <th class="p-2 text-right">Jumlah Uang</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyKeluarLaporan" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 7: CETAK KARTU PELAJAR MASSAL -->
+      <section id="sec-cetakKartu" class="tab-content hidden space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 no-print">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Cetak Kartu Pelajar Massal</h2>
+            <p class="text-xs text-slate-500">QR Code dirender instan secara lokal sehingga siap cetak kapan saja</p>
+          </div>
+          <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center shadow">
+            <i class="fa-solid fa-print mr-1.5 text-sm"></i> Cetak Semua Kartu (A4)
+          </button>
+        </div>
+
+        <div id="containerKartuPelajar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL TAMBAH / EDIT SISWA ==================== -->
+  <div id="modalSiswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 id="modalSiswaTitle" class="font-bold text-base text-slate-800">Tambah Data Siswa</h3>
+        <button type="button" onclick="closeModalSiswa()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="formSiswa" onsubmit="handleSaveSiswa(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="siswaMode" value="add">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">NISN (10 Digit) *</label>
+            <input type="text" id="fSiswaNisn" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Jenis Kelamin *</label>
+            <select id="fSiswaJk" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+              <option value="L">Laki-laki (L)</option>
+              <option value="P">Perempuan (P)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-600 mb-1">Nama Lengkap Siswa *</label>
+            <input type="text" id="fSiswaNama" required class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Kelas *</label>
+            <input type="text" id="fSiswaKelas" required placeholder="Contoh: VII-A" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">No. Absen</label>
+            <input type="text" id="fSiswaAbsen" placeholder="Contoh: 01" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Nama Orang Tua</label>
+            <input type="text" id="fSiswaOrtu" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Nominal Sukarela / Bulan (Rp)</label>
+            <input type="number" id="fSiswaNominal" min="0" step="1000" value="0" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-600 mb-1">Alamat</label>
+            <input type="text" id="fSiswaAlamat" class="w-full px-3 py-2 border rounded-lg bg-slate-50">
+          </div>
+        </div>
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeModalSiswa()" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 font-semibold">Batal</button>
+          <button type="submit" id="btnSaveSiswa" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan Data</button>
+        </div>
+      </form>
     </div>
+  </div>
 
-  </main>
+  <!-- ==================== MODAL KWITANSI ==================== -->
+  <div id="kwitansiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <div id="kwitansiPrintArea" class="space-y-4 border p-4 rounded-xl bg-slate-50/50">
+        <div class="text-center border-b pb-3">
+          <h3 class="font-bold text-base text-slate-800">KWITANSI PEMBAYARAN ADMINISTRASI KOMITE</h3>
+          <p class="text-[10px] text-slate-500" id="kwtNamaSekolah">Profil Sekolah</p>
+        </div>
+        <div class="text-xs space-y-1.5 text-slate-700">
+          <div class="flex justify-between"><span class="text-slate-400">No. Trx:</span><span id="kwtId" class="font-bold"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Tanggal:</span><span id="kwtTanggal"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">NISN / Nama:</span><span id="kwtNama" class="font-semibold"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Kelas / Absen:</span><span id="kwtKelas"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Jenis Bayar:</span><span id="kwtJenis"></span></div>
+          <div id="kwtKeteranganRow" class="flex justify-between"><span class="text-slate-400">Keterangan:</span><span id="kwtKeterangan"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Bulan:</span><span id="kwtBulan"></span></div>
+          <div class="flex justify-between border-t pt-2 text-sm"><span class="font-bold">Nominal:</span><span id="kwtNominal" class="font-bold text-blue-600"></span></div>
+        </div>
+        <div class="text-[10px] text-slate-400 border-t pt-2 text-right">
+          Petugas: <span id="kwtPetugas"></span>
+        </div>
+      </div>
+      <div class="mt-4 flex gap-2">
+        <button onclick="printKwitansi()" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-xs font-semibold"><i class="fa-solid fa-print mr-1"></i> Cetak</button>
+        <button onclick="closeKwitansiModal()" class="px-4 bg-slate-200 text-slate-700 py-2 rounded-lg text-xs font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
 
-  <footer class="w-full max-w-md text-center py-3 border-t border-slate-800 text-xs text-slate-500">
-    Arahkan kamera ke QR Code Kartu Pelajar Siswa
-  </footer>
+  <!-- NOTIFIKASI & DIALOG KONFIRMASI -->
+  <div id="appToast" class="info">
+    <i id="appToastIcon" class="fas fa-info-circle"></i>
+    <span id="appToastMessage"></span>
+  </div>
 
-<script>
-  let scanner = null;
-  let isRunning = false;
-  let lastScannedNisn = "";
+  <div id="appConfirmModal">
+    <div class="confirm-box">
+      <div class="flex items-center gap-3 mb-4">
+        <i class="fas fa-circle-question text-2xl text-blue-600"></i>
+        <h3 class="text-lg font-bold">Konfirmasi</h3>
+      </div>
+      <p id="appConfirmMessage" class="text-gray-600 mb-6 text-sm"></p>
+      <div class="flex justify-end gap-3 text-xs font-semibold">
+        <button type="button" onclick="closeAppConfirm(false)" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300">Batal</button>
+        <button type="button" onclick="closeAppConfirm(true)" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
 
-  const statusBox = document.getElementById("statusBox");
-  const btnStart = document.getElementById("btnStart");
-  const btnStop = document.getElementById("btnStop");
+  <script>
+    // ============================================================
+    // KONFIGURASI BACKEND APPS SCRIPT
+    // Ganti URL di bawah dengan URL Web App (/exec) dari deployment Apps Script Anda
+    // ============================================================
+    const SIMAKOM_CONFIG = {
+      GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycby1yryMGscdT0neQwxcvbAaW9ML1tHgnmajuhq17vuM8-hJ7oAFvkjZ3YJ8rOs5OhYqGQ/exec",
+      SESSION_KEY: "simakom_session_v2"
+    };
 
-  function setStatus(message, color = "text-slate-200") {
-    statusBox.className =
-      "w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-center " + color;
-    statusBox.textContent = message;
-  }
+    let currentUser = null;
+    let currentToken = "";
+    let currentSiswaData = null;
+    let daftarSiswaCache = [];
+    let chartInstance = null;
+    let chartBulananInstance = null;
+    let dataLaporanAktif = { masuk: [], keluar: [] };
+    let dataLaporanIndividuAktif = null;
+    let profilSekolahAktif = { namaSekolah: "", npsn: "", alamatSekolah: "" };
 
-  async function startScanner() {
-    if (isRunning) return;
+    // Scanner QR inline
+    let inlineScanner = null;
+    let isScannerRunning = false;
+    let lastScannedCode = "";
+    let lastScanTimestamp = 0;
 
-    if (!window.isSecureContext) {
-      setStatus("Halaman tidak berada dalam koneksi aman HTTPS.", "text-red-400");
-      return;
-    }
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus("Browser tidak mendukung akses kamera. Periksa browser dan izin perangkat.", "text-red-400");
-      return;
-    }
-
-    if (typeof Html5Qrcode === "undefined") {
-      setStatus("Library HTML5-QRCode gagal dimuat. Periksa koneksi internet.", "text-red-400");
-      return;
-    }
-
-    btnStart.disabled = true;
-    btnStart.textContent = "Mengaktifkan kamera...";
-    setStatus("Meminta izin akses kamera...", "text-yellow-300");
-
-    try {
-      scanner = new Html5Qrcode("reader");
-
-      await scanner.start(
-  { facingMode: "environment" },
-  {
-    fps: 10,
-    qrbox: { width: 220, height: 220 },
-    aspectRatio: 1.0
-  },
-  onScanSuccess,
-  () => {}
-);
-
-      isRunning = true;
-      btnStart.classList.add("hidden");
-      btnStop.classList.remove("hidden");
-
-      setStatus("Kamera aktif. Arahkan ke QR Code siswa.", "text-emerald-400");
-
-    } catch (error) {
-      console.error("Kesalahan kamera:", error);
-
-      let message = error.message || String(error);
-
-      if (error.name === "NotAllowedError") {
-        message = "Izin kamera ditolak. Aktifkan izin kamera pada pengaturan Chrome.";
-      } else if (error.name === "NotFoundError") {
-        message = "Kamera tidak ditemukan.";
-      } else if (error.name === "NotReadableError") {
-        message = "Kamera sedang digunakan aplikasi lain.";
-      } else if (error.name === "OverconstrainedError") {
-        message = "Kamera yang diminta tidak tersedia.";
+    // ============================================================
+    // API HELPER (GITHUB PAGES -> GOOGLE APPS SCRIPT)
+    // ============================================================
+    async function apiCall(action, payload = {}) {
+      if (!SIMAKOM_CONFIG.GAS_WEB_APP_URL || SIMAKOM_CONFIG.GAS_WEB_APP_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA")) {
+        throw new Error("URL Web App Google Apps Script belum diatur di SIMAKOM_CONFIG.GAS_WEB_APP_URL.");
       }
 
-      setStatus("Gagal mengaktifkan kamera: " + message, "text-red-400");
+      const response = await fetch(SIMAKOM_CONFIG.GAS_WEB_APP_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: action,
+          payload: payload,
+          token: currentToken
+        })
+      });
 
-      if (scanner) {
+      if (!response.ok) {
+        throw new Error("Gagal terhubung ke server (HTTP " + response.status + ")");
+      }
+
+      const res = await response.json();
+      if (res && res.code === "UNAUTHORIZED") {
+        paksaLogoutSesiHabis();
+        throw new Error(res.message || "Sesi berakhir.");
+      }
+      return res;
+    }
+
+    function simpanSesi(user, token) {
+      currentUser = user;
+      currentToken = token;
+      sessionStorage.setItem(SIMAKOM_CONFIG.SESSION_KEY, JSON.stringify({ user, token }));
+    }
+
+    function hapusSesi() {
+      currentUser = null;
+      currentToken = "";
+      sessionStorage.removeItem(SIMAKOM_CONFIG.SESSION_KEY);
+    }
+
+    function paksaLogoutSesiHabis() {
+      hapusSesi();
+      resetTampilanLogout();
+      showToast("Sesi login telah berakhir. Silakan masuk kembali.", "warning", 4000);
+    }
+
+    // ============================================================
+    // NOTIFIKASI, KONFIRMASI & SANITASI TEKS
+    // ============================================================
+    let appToastTimer = null;
+    let appConfirmResolver = null;
+
+    function showToast(message, type = "info", duration = 3200) {
+      const toast = document.getElementById("appToast");
+      const messageEl = document.getElementById("appToastMessage");
+      const iconEl = document.getElementById("appToastIcon");
+      if (!toast || !messageEl || !iconEl) return;
+
+      const icons = {
+        success: "fa-check-circle",
+        error: "fa-times-circle",
+        warning: "fa-exclamation-triangle",
+        info: "fa-info-circle"
+      };
+
+      toast.className = type + " show";
+      messageEl.textContent = message;
+      iconEl.className = "fas " + (icons[type] || icons.info);
+
+      clearTimeout(appToastTimer);
+      appToastTimer = setTimeout(() => toast.classList.remove("show"), duration);
+    }
+
+    function appConfirm(message) {
+      return new Promise(resolve => {
+        const modal = document.getElementById("appConfirmModal");
+        const messageEl = document.getElementById("appConfirmMessage");
+        if (!modal || !messageEl) return resolve(false);
+        appConfirmResolver = resolve;
+        messageEl.textContent = message;
+        modal.classList.add("show");
+      });
+    }
+
+    function closeAppConfirm(result) {
+      const modal = document.getElementById("appConfirmModal");
+      if (modal) modal.classList.remove("show");
+      if (appConfirmResolver) {
+        const resolve = appConfirmResolver;
+        appConfirmResolver = null;
+        resolve(result);
+      }
+    }
+
+    const rupiahSIMAKOM = v => "Rp " + (Number(v) || 0).toLocaleString("id-ID");
+    const teksAmanSIMAKOM = v => String(v == null ? "" : v).replace(/[&<>"']/g, ch =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+    // ============================================================
+    // INISIALISASI HALAMAN & PULIHKAN SESI
+    // ============================================================
+    document.addEventListener("DOMContentLoaded", function() {
+      updateNominalTransaksi();
+
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(SIMAKOM_CONFIG.SESSION_KEY) || "null");
+        if (saved && saved.user && saved.token) {
+          currentUser = saved.user;
+          currentToken = saved.token;
+          aktifkanDashboardSetelahLogin();
+        }
+      } catch (_) {
+        hapusSesi();
+      }
+    });
+
+    function aktifkanDashboardSetelahLogin() {
+      document.getElementById("sessionNama").innerText = currentUser.nama || "-";
+      document.getElementById("sessionRole").innerText = currentUser.role || "-";
+
+      const isAdmin = String(currentUser.role).toLowerCase() === "admin";
+      document.querySelectorAll(".admin-only").forEach(el => {
+        el.classList.toggle("hidden", !isAdmin);
+      });
+
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("mainApp").classList.remove("hidden");
+      switchTab("dashboard");
+      loadTahunPelajaranAktif();
+      loadProfilSekolah();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const nip = document.getElementById("loginNip").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const btn = document.getElementById("btnLogin");
+      const labelAwal = btn.innerHTML;
+
+      btn.disabled = true;
+      btn.innerHTML = '<span>Memproses login...</span><i class="fa-solid fa-spinner fa-spin"></i>';
+
+      try {
+        const res = await apiCall("login", { nip, password });
+        if (!res || res.status !== "success" || !res.user || !res.token) {
+          showToast((res && res.message) || "Login gagal.", "error");
+          return;
+        }
+        simpanSesi(res.user, res.token);
+        document.getElementById("loginForm").reset();
+        aktifkanDashboardSetelahLogin();
+        showToast("Selamat datang, " + res.user.nama, "success");
+      } catch (err) {
+        showToast(err.message || "Gagal terhubung ke server.", "error", 4500);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = labelAwal;
+      }
+    }
+
+    function resetTampilanLogout() {
+      stopInlineScanner();
+      currentSiswaData = null;
+      daftarSiswaCache = [];
+      document.querySelectorAll(".admin-only").forEach(el => el.classList.add("hidden"));
+      document.getElementById("mainApp").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    async function handleLogout() {
+      try {
+        if (currentToken) await apiCall("logout");
+      } catch (_) {}
+      hapusSesi();
+      resetTampilanLogout();
+      showToast("Anda telah keluar dari sistem.", "info");
+    }
+
+    function switchTab(tabId) {
+      if (tabId !== "trxMasuk" && isScannerRunning) {
+        stopInlineScanner();
+      }
+
+      document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("bg-slate-800", "text-white"));
+
+      document.getElementById("sec-" + tabId).classList.remove("hidden");
+      document.getElementById("nav-" + tabId).classList.add("bg-slate-800", "text-white");
+
+      const isAdmin = currentUser && currentUser.role === "Admin";
+      if (tabId === "dashboard") loadDashboardData();
+      if (tabId === "dataSiswa" && isAdmin) loadDataSiswa();
+      if (tabId === "rekapitulasi") loadLaporanData();
+      if (tabId === "cetakKartu" && isAdmin) loadCetakKartuPelajar();
+      if (tabId === "pengaturan" && isAdmin) loadProfilSekolah();
+    }
+
+    // ============================================================
+    // DASHBOARD & GRAFIK
+    // ============================================================
+    async function loadDashboardData() {
+      const filterTgl = document.getElementById("filterTanggalDash").value;
+      try {
+        const res = await apiCall("getDashboard", { filterTanggal: filterTgl });
+        if (res.status !== "success") return showToast(res.message || "Gagal memuat dashboard.", "error");
+
+        document.getElementById("dashTotalMasuk").innerText = rupiahSIMAKOM(res.totalMasuk);
+        document.getElementById("dashTotalKeluar").innerText = rupiahSIMAKOM(res.totalKeluar);
+        document.getElementById("dashSaldo").innerText = rupiahSIMAKOM(res.saldo);
+        document.getElementById("dashSiswaMembayar").innerText = res.totalSiswaMembayar || 0;
+
+        renderChart(res.grafikHarian);
+        renderChartBulanan(res.grafikBulanan);
+      } catch (err) {
+        showToast("Gagal mengambil data dashboard: " + err.message, "error");
+      }
+    }
+
+    function resetFilterDashboard() {
+      document.getElementById("filterTanggalDash").value = "";
+      loadDashboardData();
+    }
+
+    function renderChart(grafikData) {
+      const ctx = document.getElementById("chartPemasukan").getContext("2d");
+      const labels = Object.keys(grafikData || {});
+      const values = Object.values(grafikData || {});
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Pemasukan (Rp)",
+            data: values,
+            backgroundColor: "rgba(37, 99, 235, 0.75)",
+            borderColor: "rgba(37, 99, 235, 1)",
+            borderWidth: 1,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: v => "Rp " + Number(v).toLocaleString("id-ID") }
+            }
+          }
+        }
+      });
+    }
+
+    function renderChartBulanan(data) {
+      if (!data) return;
+      const ctx = document.getElementById("chartBulanan").getContext("2d");
+      if (chartBulananInstance) chartBulananInstance.destroy();
+      document.getElementById("labelTahunGrafik").innerText = "Tahun: " + data.tahun;
+
+      chartBulananInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: data.labels,
+          datasets: [
+            {
+              label: "Penerimaan (Rp)",
+              data: data.pemasukan,
+              backgroundColor: "rgba(37, 99, 235, 0.75)",
+              borderColor: "#2563eb",
+              borderWidth: 1,
+              borderRadius: 5
+            },
+            {
+              label: "Pengeluaran (Rp)",
+              data: data.pengeluaran,
+              backgroundColor: "rgba(220, 38, 38, 0.75)",
+              borderColor: "#dc2626",
+              borderWidth: 1,
+              borderRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                label: ctx => ctx.dataset.label + ": " + rupiahSIMAKOM(ctx.raw)
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: v => "Rp " + Number(v).toLocaleString("id-ID") }
+            }
+          }
+        }
+      });
+    }
+
+    // ============================================================
+    // QR SCANNER INLINE & TRANSAKSI MASUK
+    // ============================================================
+    async function startInlineScanner() {
+      if (isScannerRunning) return;
+      const statusEl = document.getElementById("qrStatusText");
+      const btnStart = document.getElementById("btnStartQr");
+      const btnStop = document.getElementById("btnStopQr");
+      const placeholder = document.getElementById("qrIdlePlaceholder");
+
+      if (!window.isSecureContext) {
+        statusEl.textContent = "Kamera membutuhkan koneksi HTTPS.";
+        return showToast("Halaman harus dibuka melalui HTTPS.", "error");
+      }
+      if (typeof Html5Qrcode === "undefined") {
+        return showToast("Library scanner gagal dimuat. Periksa koneksi internet.", "error");
+      }
+
+      btnStart.disabled = true;
+      statusEl.textContent = "Meminta izin kamera...";
+      placeholder.classList.add("hidden");
+
+      try {
+        inlineScanner = new Html5Qrcode("qrReader");
+        await inlineScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 190, height: 190 }, aspectRatio: 1.0 },
+          onInlineScanSuccess,
+          () => {}
+        );
+        isScannerRunning = true;
+        btnStart.classList.add("hidden");
+        btnStop.classList.remove("hidden");
+        statusEl.textContent = "Kamera aktif. Arahkan ke QR Code NISN siswa.";
+      } catch (err) {
+        placeholder.classList.remove("hidden");
+        statusEl.textContent = "Gagal membuka kamera: " + (err.message || err);
+        showToast("Izin kamera ditolak atau kamera tidak tersedia.", "error");
+        if (inlineScanner) {
+          try { await inlineScanner.clear(); } catch (_) {}
+          inlineScanner = null;
+        }
+      } finally {
+        btnStart.disabled = false;
+      }
+    }
+
+    async function stopInlineScanner() {
+      const btnStart = document.getElementById("btnStartQr");
+      const btnStop = document.getElementById("btnStopQr");
+      const placeholder = document.getElementById("qrIdlePlaceholder");
+      const statusEl = document.getElementById("qrStatusText");
+
+      if (inlineScanner && isScannerRunning) {
         try {
-          await scanner.clear();
-        } catch (e) {}
-        scanner = null;
+          await inlineScanner.stop();
+          await inlineScanner.clear();
+        } catch (_) {}
+      }
+      inlineScanner = null;
+      isScannerRunning = false;
+      btnStart.classList.remove("hidden");
+      btnStop.classList.add("hidden");
+      placeholder.classList.remove("hidden");
+      statusEl.textContent = "Kamera nonaktif.";
+    }
+
+    function onInlineScanSuccess(decodedText) {
+      const nisn = String(decodedText || "").replace(/\D/g, "").slice(0, 10);
+      const now = Date.now();
+      if (!/^\d{10}$/.test(nisn)) return;
+      if (nisn === lastScannedCode && now - lastScanTimestamp < 3000) return;
+
+      lastScannedCode = nisn;
+      lastScanTimestamp = now;
+      document.getElementById("trxNisn").value = nisn;
+      showToast("QR terbaca: " + nisn, "success", 2000);
+      cariSiswaByNISN();
+    }
+
+    // Mendukung juga BroadcastChannel jika scanner.html dibuka di tab terpisah
+    if ("BroadcastChannel" in window) {
+      const qrChannel = new BroadcastChannel("simakom_qr_channel");
+      qrChannel.onmessage = function(event) {
+        const msg = event.data || {};
+        if (msg.type === "KOMITE_QR_SCAN" && msg.nisn) {
+          const nisn = String(msg.nisn).replace(/\D/g, "").slice(0, 10);
+          if (/^\d{10}$/.test(nisn)) {
+            document.getElementById("trxNisn").value = nisn;
+            cariSiswaByNISN();
+          }
+        }
+      };
+    }
+
+    async function cariSiswaByNISN() {
+      const inputNisn = document.getElementById("trxNisn");
+      const nisn = String(inputNisn.value || "").replace(/\D/g, "").slice(0, 10);
+      inputNisn.value = nisn;
+      if (!/^\d{10}$/.test(nisn)) {
+        return showToast("NISN harus tepat 10 digit angka.", "warning");
       }
 
-      isRunning = false;
-      btnStart.classList.remove("hidden");
-      btnStop.classList.add("hidden");
+      try {
+        const res = await apiCall("getSiswaByNISN", { nisn });
+        if (res && res.status === "success") {
+          const data = res.data || {};
+          currentSiswaData = data;
+          document.getElementById("lblNama").innerText = data.Nama || "-";
+          document.getElementById("lblKelas").innerText = `${data.Kelas || "-"} / Absen ${data.No_Absen || "-"}`;
+          document.getElementById("lblOrtu").innerText = data.Nama_Orang_Tua || "-";
+          document.getElementById("lblAlamat").innerText = data.Alamat || "-";
+          updateNominalTransaksi();
+        } else {
+          currentSiswaData = null;
+          ["lblNama", "lblKelas", "lblOrtu", "lblAlamat"].forEach(id => document.getElementById(id).innerText = "-");
+          document.getElementById("trxNominal").value = "";
+          showToast((res && res.message) || "Data siswa tidak ditemukan.", "warning");
+        }
+      } catch (err) {
+        showToast("Gagal mengambil data siswa: " + err.message, "error");
+      }
     }
 
-    btnStart.disabled = false;
-    btnStart.innerHTML = '<i class="fa-solid fa-camera mr-2"></i>Aktifkan Kamera';
-  }
+    function updateNominalTransaksi() {
+      const jenis = document.getElementById("trxJenis").value;
+      const nominalInput = document.getElementById("trxNominal");
+      const info = document.getElementById("trxNominalInfo");
+      const keteranganWrap = document.getElementById("trxKeteranganWrap");
+      const keteranganInput = document.getElementById("trxKeterangan");
+      const isLainnya = jenis === "Lainnya";
 
-  async function stopScanner() {
-    if (!scanner || !isRunning) return;
+      keteranganWrap.classList.toggle("hidden", !isLainnya);
+      keteranganInput.required = isLainnya;
+      if (!isLainnya) keteranganInput.value = "";
 
-    try {
-      await scanner.stop();
-      await scanner.clear();
-
-      scanner = null;
-      isRunning = false;
-
-      btnStart.classList.remove("hidden");
-      btnStop.classList.add("hidden");
-
-      setStatus("Kamera berhasil dimatikan.", "text-slate-200");
-
-    } catch (error) {
-      setStatus("Gagal menghentikan kamera: " + error.message, "text-red-400");
-    }
-  }
-
-  async function onScanSuccess(decodedText) {
-  const nisn = String(decodedText || "").trim();
-  if (!nisn || lastScannedNisn === nisn) return;
-
-  // Mencegah hasil scan berulang ketika kamera masih menangkap QR yang sama.
-  lastScannedNisn = nisn;
-  document.getElementById("txtNisnResult").textContent = nisn;
-  document.getElementById("resultBox").classList.remove("hidden");
-
-  if (window.opener && !window.opener.closed) {
-    setStatus("QR berhasil dibaca. Mengirim NISN ke aplikasi keuangan...", "text-emerald-400");
-    try {
-      // Parent memeriksa origin dan sumber jendela sebelum menerima NISN.
-      window.opener.postMessage({
-        type: "KOMITE_QR_SCAN",
-        nisn: nisn
-      }, "*");
-
-      // Lepaskan kamera sebelum popup ditutup.
-      await stopScanner();
-      setStatus("Scan berhasil. Halaman scanner akan ditutup...", "text-emerald-400");
-      setTimeout(function () {
-        window.close();
-      }, 350);
-    } catch (error) {
-      console.error("Gagal mengirim hasil scan:", error);
-      setStatus("Gagal mengirim NISN ke aplikasi induk: " + (error.message || error), "text-red-400");
-    }
-  } else {
-    // Jika URL scanner dibuka sendiri, tampilkan hasil dan sediakan salin manual.
-    setStatus("QR Code berhasil dibaca. Scanner dibuka tanpa aplikasi induk.", "text-emerald-400");
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(nisn)
-        .then(() => showCopyStatus())
-        .catch(error => console.log("Salin otomatis gagal:", error));
-    }
-  }
-}
-
-
-  function copyToClipboard() {
-    const nisn = document.getElementById("txtNisnResult").textContent;
-    if (!nisn) return;
-
-    if (!navigator.clipboard) {
-      alert("Clipboard tidak tersedia. Salin NISN secara manual.");
-      return;
+      if (jenis === "Sumbangan Sukarela") {
+        nominalInput.readOnly = true;
+        nominalInput.classList.add("bg-slate-100");
+        const tarif = Number(currentSiswaData && currentSiswaData.Nominal_Sukarela_Bulanan) || 0;
+        const jumlahBulan = document.querySelectorAll(".chk-bulan:checked").length;
+        nominalInput.value = tarif * jumlahBulan;
+        info.innerText = `Tarif siswa: ${rupiahSIMAKOM(tarif)} per bulan × ${jumlahBulan} bulan.`;
+      } else {
+        nominalInput.readOnly = false;
+        nominalInput.classList.remove("bg-slate-100");
+        info.innerText = "Masukkan nominal pembayaran sesuai jenis pembayaran.";
+      }
     }
 
-    navigator.clipboard.writeText(nisn)
-      .then(showCopyStatus)
-      .catch(() => alert("Gagal menyalin NISN."));
-  }
+    document.addEventListener("change", function(e) {
+      if (e.target && (e.target.classList.contains("chk-bulan") || e.target.id === "trxJenis")) {
+        updateNominalTransaksi();
+      }
+    });
 
-  function showCopyStatus() {
-    const status = document.getElementById("txtCopyStatus");
-    status.classList.remove("hidden");
-    setTimeout(() => status.classList.add("hidden"), 3000);
-  }
-</script>
+    async function handleSaveTrxMasuk(e) {
+      e.preventDefault();
+      if (!currentSiswaData) {
+        return showToast("Cari dan pastikan data siswa ditemukan terlebih dahulu.", "warning");
+      }
 
+      const checkedMonths = Array.from(document.querySelectorAll(".chk-bulan:checked")).map(cb => cb.value);
+      const jenis = document.getElementById("trxJenis").value;
+      if (jenis === "Sumbangan Sukarela" && checkedMonths.length === 0) {
+        return showToast("Pilih minimal satu bulan untuk sumbangan sukarela.", "warning");
+      }
+
+      updateNominalTransaksi();
+      const nominal = Number(document.getElementById("trxNominal").value) || 0;
+      if (nominal <= 0) {
+        return showToast("Nominal pembayaran harus lebih dari 0.", "warning");
+      }
+
+      const keterangan = document.getElementById("trxKeterangan").value.trim();
+      if (jenis === "Lainnya" && !keterangan) {
+        return showToast("Isi keterangan pembayaran untuk jenis Lainnya.", "warning");
+      }
+
+      if (!(await appConfirm("Apakah Anda yakin ingin menyimpan transaksi masuk ini?"))) return;
+
+      const btn = document.getElementById("btnSaveTrxMasuk");
+      const labelAwal = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Menyimpan...';
+
+      try {
+        const res = await apiCall("saveTrxMasuk", {
+          nisn: currentSiswaData.NISN,
+          nama: currentSiswaData.Nama || "",
+          kelas: currentSiswaData.Kelas || "",
+          jenisPembayaran: jenis,
+          keterangan: jenis === "Lainnya" ? keterangan : "",
+          nominal: nominal,
+          bulanDibayar: checkedMonths.join(", ")
+        });
+
+        if (res && res.status === "success") {
+          openKwitansiModal(res.data);
+          document.getElementById("formTrxMasuk").reset();
+          currentSiswaData = null;
+          ["lblNama", "lblKelas", "lblOrtu", "lblAlamat"].forEach(id => document.getElementById(id).innerText = "-");
+          updateNominalTransaksi();
+          showToast("Transaksi masuk berhasil disimpan.", "success");
+        } else {
+          showToast((res && res.message) || "Transaksi gagal disimpan.", "error");
+        }
+      } catch (err) {
+        showToast("Gagal menyimpan transaksi: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = labelAwal;
+      }
+    }
+
+    // ============================================================
+    // TRANSAKSI KELUAR
+    // ============================================================
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = evt => resolve(evt.target.result);
+        reader.onerror = () => reject(new Error("Gagal membaca file lampiran."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleSaveTrxKeluar(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById("keluarFile");
+      const file = fileInput.files[0];
+
+      if (file && file.size > 5 * 1024 * 1024) {
+        return showToast("Ukuran file bukti maksimal 5 MB.", "warning");
+      }
+
+      if (!(await appConfirm("Simpan pencatatan transaksi keluar ini?"))) return;
+
+      const btn = document.getElementById("btnSaveTrxKeluar");
+      const labelAwal = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Menyimpan...';
+
+      try {
+        const payload = {
+          keperluan: document.getElementById("keluarKeperluan").value,
+          rincian: document.getElementById("keluarRincian").value.trim(),
+          jumlahUang: document.getElementById("keluarJumlah").value,
+          penerima: document.getElementById("keluarPenerima").value.trim()
+        };
+
+        if (file) {
+          payload.fileBase64 = await fileToBase64(file);
+          payload.fileName = file.name;
+          payload.fileMimeType = file.type;
+        }
+
+        const res = await apiCall("saveTrxKeluar", payload);
+        if (res && res.status === "success") {
+          showToast(res.message, "success");
+          document.getElementById("formTrxKeluar").reset();
+        } else {
+          showToast((res && res.message) || "Gagal menyimpan transaksi keluar.", "error");
+        }
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = labelAwal;
+      }
+    }
+
+    // ============================================================
+    // DATA SISWA (CRUD, QR LOKAL & IMPORT EXCEL)
+    // ============================================================
+    async function loadDataSiswa() {
+      try {
+        const res = await apiCall("getAllSiswa");
+        if (res && res.status === "success") {
+          daftarSiswaCache = res.data || [];
+          renderTabelSiswa(daftarSiswaCache);
+        } else {
+          showToast((res && res.message) || "Data siswa gagal dimuat.", "error");
+        }
+      } catch (err) {
+        showToast("Gagal memuat data siswa: " + err.message, "error");
+      }
+    }
+
+    function filterTabelSiswa() {
+      const q = String(document.getElementById("searchSiswaInput").value || "").trim().toLowerCase();
+      if (!q) return renderTabelSiswa(daftarSiswaCache);
+      const filtered = daftarSiswaCache.filter(s =>
+        String(s.NISN || "").includes(q) ||
+        String(s.Nama || "").toLowerCase().includes(q) ||
+        String(s.Kelas || "").toLowerCase().includes(q)
+      );
+      renderTabelSiswa(filtered);
+    }
+
+    function renderTabelSiswa(list) {
+      document.getElementById("lblJumlahSiswa").innerText = `${list.length} siswa`;
+      const tbody = document.getElementById("tblBodySiswa");
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-400">Belum ada data siswa.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(s => {
+        const nisn = teksAmanSIMAKOM(s.NISN || "");
+        const tarif = Number(s.Nominal_Sukarela_Bulanan) || 0;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-semibold text-slate-700">${nisn}</td>
+            <td class="p-3 font-bold">${teksAmanSIMAKOM(s.Nama || "")}</td>
+            <td class="p-3">${teksAmanSIMAKOM(s.L_P || s.JK || "")}</td>
+            <td class="p-3">${teksAmanSIMAKOM(s.Kelas || "")}</td>
+            <td class="p-3">${teksAmanSIMAKOM(s.No_Absen || "")}</td>
+            <td class="p-3">${teksAmanSIMAKOM(s.Nama_Orang_Tua || "")}</td>
+            <td class="p-3 text-right min-w-[155px]">
+              <input type="number" min="0" step="1000" id="tarifSukarela_${nisn}" value="${tarif}" class="w-28 text-right px-2 py-1 border rounded text-xs">
+              <button type="button" onclick="simpanTarifSukarela('${nisn}')" class="ml-1 text-emerald-700 hover:text-emerald-900 font-semibold" title="Simpan tarif">
+                <i class="fa-solid fa-floppy-disk"></i>
+              </button>
+            </td>
+            <td class="p-3 text-center">
+              <canvas data-qr-nisn="${nisn}" class="w-16 h-16 mx-auto border rounded bg-white p-0.5"></canvas>
+            </td>
+            <td class="p-3 text-center whitespace-nowrap space-x-2">
+              <button type="button" onclick="openModalSiswa('${nisn}')" class="text-blue-600 hover:text-blue-800" title="Edit siswa">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" onclick="deleteSiswa('${nisn}')" class="text-red-500 hover:text-red-700" title="Hapus siswa">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+
+      renderSemuaCanvasQR(tbody);
+    }
+
+    function renderSemuaCanvasQR(container) {
+      if (typeof QRCode === "undefined") return;
+      container.querySelectorAll("canvas[data-qr-nisn]").forEach(canvas => {
+        const nisn = canvas.getAttribute("data-qr-nisn");
+        if (nisn) {
+          QRCode.toCanvas(canvas, nisn, { width: 120, margin: 1 }, function() {});
+        }
+      });
+    }
+
+    function openModalSiswa(nisnEdit = null) {
+      const modal = document.getElementById("modalSiswa");
+      const title = document.getElementById("modalSiswaTitle");
+      const modeInput = document.getElementById("siswaMode");
+      const nisnInput = document.getElementById("fSiswaNisn");
+
+      if (nisnEdit) {
+        const siswa = daftarSiswaCache.find(s => String(s.NISN) === String(nisnEdit));
+        if (!siswa) return showToast("Data siswa tidak ditemukan.", "error");
+        modeInput.value = "edit";
+        title.innerText = "Edit Data Siswa";
+        nisnInput.value = siswa.NISN || "";
+        nisnInput.readOnly = true;
+        nisnInput.classList.add("bg-slate-200");
+        document.getElementById("fSiswaNama").value = siswa.Nama || "";
+        document.getElementById("fSiswaJk").value = siswa.L_P || siswa.JK || "L";
+        document.getElementById("fSiswaKelas").value = siswa.Kelas || "";
+        document.getElementById("fSiswaAbsen").value = siswa.No_Absen || "";
+        document.getElementById("fSiswaOrtu").value = siswa.Nama_Orang_Tua || "";
+        document.getElementById("fSiswaAlamat").value = siswa.Alamat || "";
+        document.getElementById("fSiswaNominal").value = Number(siswa.Nominal_Sukarela_Bulanan) || 0;
+      } else {
+        modeInput.value = "add";
+        title.innerText = "Tambah Data Siswa";
+        document.getElementById("formSiswa").reset();
+        nisnInput.readOnly = false;
+        nisnInput.classList.remove("bg-slate-200");
+      }
+      modal.classList.remove("hidden");
+    }
+
+    function closeModalSiswa() {
+      document.getElementById("modalSiswa").classList.add("hidden");
+    }
+
+    async function handleSaveSiswa(e) {
+      e.preventDefault();
+      const mode = document.getElementById("siswaMode").value;
+      const payload = {
+        nisn: document.getElementById("fSiswaNisn").value.replace(/\D/g, "").slice(0, 10),
+        nama: document.getElementById("fSiswaNama").value.trim(),
+        jk: document.getElementById("fSiswaJk").value,
+        kelas: document.getElementById("fSiswaKelas").value.trim(),
+        noAbsen: document.getElementById("fSiswaAbsen").value.trim(),
+        namaOrtu: document.getElementById("fSiswaOrtu").value.trim(),
+        alamat: document.getElementById("fSiswaAlamat").value.trim(),
+        nominalSukarela: Number(document.getElementById("fSiswaNominal").value) || 0
+      };
+
+      const btn = document.getElementById("btnSaveSiswa");
+      btn.disabled = true;
+      try {
+        const action = mode === "edit" ? "updateSiswa" : "addSiswa";
+        const res = await apiCall(action, payload);
+        if (res.status === "success") {
+          showToast(res.message, "success");
+          closeModalSiswa();
+          loadDataSiswa();
+        } else {
+          showToast(res.message || "Gagal menyimpan data siswa.", "error");
+        }
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function simpanTarifSukarela(nisn) {
+      const input = document.getElementById("tarifSukarela_" + nisn);
+      const nominal = Number(input && input.value);
+      if (!Number.isFinite(nominal) || nominal < 0) {
+        return showToast("Nominal harus berupa angka 0 atau lebih.", "warning");
+      }
+      try {
+        const res = await apiCall("saveNominalSiswa", { nisn, nominal });
+        if (res.status === "success") {
+          showToast(res.message, "success");
+          loadDataSiswa();
+        } else {
+          showToast(res.message || "Gagal menyimpan tarif.", "error");
+        }
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      }
+    }
+
+    async function generateSemuaQrSiswa() {
+      if (!(await appConfirm("Perbarui URL QR Code di Google Sheet untuk seluruh data siswa?"))) return;
+      try {
+        const res = await apiCall("generateAllQr");
+        showToast(res.message || "Selesai.", res.status === "success" ? "success" : "error");
+      } catch (err) {
+        showToast("Gagal sinkronisasi QR: " + err.message, "error");
+      }
+    }
+
+    function prosesImportExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+          const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+          const json = XLSX.utils.sheet_to_json(worksheet, { raw: false });
+
+          if (!json.length) {
+            return showToast("File kosong atau format tidak terbaca!", "warning");
+          }
+
+          const res = await apiCall("importSiswa", { rows: json });
+          showToast(res.message, res.status === "success" ? "success" : "error", 4500);
+          if (res.status === "success") loadDataSiswa();
+        } catch (err) {
+          showToast("Gagal import Excel: " + err.message, "error");
+        } finally {
+          e.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function deleteSiswa(nisn) {
+      if (!(await appConfirm(`Hapus data siswa NISN: ${nisn}?`))) return;
+      try {
+        const res = await apiCall("deleteSiswa", { nisn });
+        showToast(res.message, res.status === "success" ? "success" : "error");
+        if (res.status === "success") loadDataSiswa();
+      } catch (err) {
+        showToast("Gagal menghapus data: " + err.message, "error");
+      }
+    }
+
+    // ============================================================
+    // PROFIL SEKOLAH, TAHUN PELAJARAN & RESET DATABASE
+    // ============================================================
+    async function loadProfilSekolah() {
+      try {
+        const res = await apiCall("getProfil");
+        if (!res || res.status !== "success") return;
+        profilSekolahAktif = res.data || profilSekolahAktif;
+        const nama = document.getElementById("profilNamaSekolah");
+        const npsn = document.getElementById("profilNpsn");
+        const alamat = document.getElementById("profilAlamatSekolah");
+        if (nama) nama.value = profilSekolahAktif.namaSekolah || "";
+        if (npsn) npsn.value = profilSekolahAktif.npsn || "";
+        if (alamat) alamat.value = profilSekolahAktif.alamatSekolah || "";
+      } catch (_) {}
+    }
+
+    async function simpanProfilSekolah() {
+      const payload = {
+        namaSekolah: document.getElementById("profilNamaSekolah").value.trim(),
+        npsn: document.getElementById("profilNpsn").value.trim(),
+        alamatSekolah: document.getElementById("profilAlamatSekolah").value.trim()
+      };
+      if (!payload.namaSekolah || !payload.npsn || !payload.alamatSekolah) {
+        return showToast("Lengkapi Nama Sekolah, NPSN, dan Alamat Sekolah.", "warning");
+      }
+      try {
+        const res = await apiCall("saveProfil", payload);
+        if (res && res.status === "success") {
+          profilSekolahAktif = payload;
+          showToast(res.message, "success");
+        } else {
+          showToast((res && res.message) || "Profil gagal disimpan.", "error");
+        }
+      } catch (err) {
+        showToast("Gagal menyimpan profil: " + err.message, "error");
+      }
+    }
+
+    async function loadTahunPelajaranAktif() {
+      try {
+        const res = await apiCall("getTP");
+        if (res && res.status === "success") {
+          document.getElementById("appTahunPelajaran").innerText = "TP " + res.tahunPelajaran;
+          const inputTP = document.getElementById("inputTahunPelajaran");
+          if (inputTP) inputTP.value = res.tahunPelajaran;
+        }
+      } catch (_) {}
+    }
+
+    async function saveTahunPelajaran() {
+      const tahunBaru = document.getElementById("inputTahunPelajaran").value.trim();
+      if (!tahunBaru) return showToast("Tahun pelajaran tidak boleh kosong!", "warning");
+      try {
+        const res = await apiCall("updateTP", { tahunBaru });
+        showToast(res.message, res.status === "success" ? "success" : "error");
+        if (res.status === "success") loadTahunPelajaranAktif();
+      } catch (err) {
+        showToast("Kesalahan: " + err.message, "error");
+      }
+    }
+
+    async function handleResetDatabase() {
+      if (!(await appConfirm("PERINGATAN: Apakah Anda benar-benar yakin ingin mengosongkan seluruh database?"))) return;
+      try {
+        const res = await apiCall("resetDb");
+        showToast(res.message, res.status === "success" ? "success" : "error");
+      } catch (err) {
+        showToast("Gagal mereset database: " + err.message, "error");
+      }
+    }
+
+    // ============================================================
+    // REKAPITULASI & LAPORAN INDIVIDU
+    // ============================================================
+    let timerCariLaporanIndividu = null;
+    function jadwalkanCariLaporanIndividu() {
+      clearTimeout(timerCariLaporanIndividu);
+      const input = document.getElementById("laporanIndividuNisn");
+      input.value = String(input.value || "").replace(/\D/g, "").slice(0, 10);
+      if (input.value.length === 10) {
+        timerCariLaporanIndividu = setTimeout(cariLaporanIndividu, 400);
+      }
+    }
+
+    async function cariLaporanIndividu() {
+      const inputNisn = document.getElementById("laporanIndividuNisn");
+      const nisn = String(inputNisn.value || "").replace(/\D/g, "").slice(0, 10);
+      inputNisn.value = nisn;
+      const status = document.getElementById("laporanIndividuStatus");
+      const hasil = document.getElementById("laporanIndividuHasil");
+
+      if (!/^\d{10}$/.test(nisn)) {
+        status.textContent = "NISN harus tepat 10 digit angka.";
+        return;
+      }
+
+      status.textContent = "Mengambil data siswa dan riwayat pembayaran...";
+      hasil.classList.add("hidden");
+
+      try {
+        const res = await apiCall("getLaporanIndividu", { nisn });
+        if (!res || res.status !== "success") {
+          dataLaporanIndividuAktif = null;
+          status.textContent = (res && res.message) || "Data siswa tidak ditemukan.";
+          return;
+        }
+        dataLaporanIndividuAktif = res;
+        const s = res.siswa || {};
+        const identitas = [
+          ["Nama Siswa", s.Nama], ["NISN", s.NISN], ["Jenis Kelamin", s.L_P || s.JK],
+          ["Kelas", s.Kelas], ["No. Absen", s.No_Absen], ["Nama Orang Tua", s.Nama_Orang_Tua], ["Alamat", s.Alamat]
+        ];
+        document.getElementById("laporanIndividuIdentitas").innerHTML = identitas.map(([label, value]) =>
+          `<div class="min-w-0"><span class="block text-[10px] text-slate-500">${label}</span><b class="block text-slate-800 break-words">${teksAmanSIMAKOM(value || "-")}</b></div>`
+        ).join("");
+        document.getElementById("laporanIndividuTotal").textContent = rupiahSIMAKOM(res.totalPembayaran);
+        document.getElementById("laporanIndividuJumlah").textContent = `${res.jumlahTransaksi || 0} transaksi pembayaran`;
+
+        const rows = (res.transaksi || []).map((t, i) => {
+          const d = t.Tanggal ? new Date(t.Tanggal) : null;
+          const tanggal = d && !isNaN(d.getTime()) ? d.toLocaleDateString("id-ID") : "-";
+          return `<tr>
+            <td class="p-2">${i + 1}</td>
+            <td class="p-2">${tanggal}</td>
+            <td class="p-2">${teksAmanSIMAKOM(t.Jenis_Pembayaran || "-")}</td>
+            <td class="p-2">${teksAmanSIMAKOM(t.Bulan_Dibayar || "-")}</td>
+            <td class="p-2 text-right font-semibold">${rupiahSIMAKOM(t.Nominal)}</td>
+          </tr>`;
+        }).join("") || '<tr><td colspan="5" class="p-4 text-center text-slate-500">Belum ada transaksi pembayaran.</td></tr>';
+
+        document.getElementById("laporanIndividuBody").innerHTML = rows;
+        hasil.classList.remove("hidden");
+        status.textContent = "Data siswa berhasil ditemukan.";
+      } catch (err) {
+        status.textContent = "Gagal mengambil laporan: " + err.message;
+      }
+    }
+
+    function cetakLaporanIndividuPDF() {
+      if (!dataLaporanIndividuAktif) return showToast("Cari data siswa terlebih dahulu.", "warning");
+      const data = dataLaporanIndividuAktif;
+      const s = data.siswa || {};
+      const p = data.profilSekolah || profilSekolahAktif || {};
+      const identitas = [
+        ["Nama Siswa", s.Nama], ["NISN", s.NISN], ["Jenis Kelamin", s.L_P || s.JK],
+        ["Kelas", s.Kelas], ["No. Absen", s.No_Absen], ["Nama Orang Tua", s.Nama_Orang_Tua], ["Alamat", s.Alamat]
+      ];
+      const rows = (data.transaksi || []).map((t, i) => {
+        const d = t.Tanggal ? new Date(t.Tanggal) : null;
+        const tanggal = d && !isNaN(d.getTime()) ? d.toLocaleDateString("id-ID") : "-";
+        return `<tr><td>${i + 1}</td><td>${teksAmanSIMAKOM(tanggal)}</td><td>${teksAmanSIMAKOM(t.Jenis_Pembayaran || "-")}</td><td>${teksAmanSIMAKOM(t.Bulan_Dibayar || "-")}</td><td class="num">${rupiahSIMAKOM(t.Nominal)}</td></tr>`;
+      }).join("") || '<tr><td colspan="5" class="center">Belum ada pembayaran tercatat.</td></tr>';
+
+      const popup = window.open("", "_blank", "width=1000,height=750");
+      if (!popup) return showToast("Pop-up diblokir browser.", "warning");
+      popup.document.open();
+      popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Pembayaran ${teksAmanSIMAKOM(s.Nama || s.NISN)}</title>
+        <style>
+          @page{size:A4 portrait;margin:15mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1e293b;font-size:11px}
+          .kop{text-align:center;border-bottom:3px double #1e293b;padding:0 0 12px;margin-bottom:18px}
+          .kop h1{font-size:17px;margin:0 0 5px;text-transform:uppercase}.kop p{margin:3px 0;font-size:10px}
+          h2{text-align:center;font-size:14px;margin:18px 0 14px}.identitas{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-bottom:18px}
+          .item{border-bottom:1px dotted #cbd5e1;padding:5px 0}.item span{display:block;color:#64748b;font-size:9px;margin-bottom:3px}
+          table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;font-size:10px}
+          th{background:#e2e8f0}.num{text-align:right;white-space:nowrap}.center{text-align:center}
+          .total{text-align:right;font-size:14px;font-weight:bold;margin-top:14px;padding:12px;background:#f1f5f9}
+          .foot{margin-top:35px;text-align:right;font-size:10px}.sign{display:inline-block;min-width:180px;text-align:center}
+        </style></head><body>
+        <header class="kop"><h1>${teksAmanSIMAKOM(p.namaSekolah || "Nama Sekolah Belum Diatur")}</h1>
+        <p>NPSN: ${teksAmanSIMAKOM(p.npsn || "-")}</p><p>${teksAmanSIMAKOM(p.alamatSekolah || "")}</p></header>
+        <h2>LAPORAN RIWAYAT PEMBAYARAN SISWA</h2>
+        <div class="identitas">${identitas.map(([k, v]) => `<div class="item"><span>${k}</span><b>${teksAmanSIMAKOM(v || "-")}</b></div>`).join("")}</div>
+        <table><thead><tr><th>No.</th><th>Tanggal</th><th>Jenis Pembayaran</th><th>Bulan Dibayar</th><th class="num">Nominal</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="total">Total Pembayaran: ${rupiahSIMAKOM(data.totalPembayaran)}</div>
+        <div class="foot"><div class="sign">Dicetak pada ${new Date().toLocaleDateString("id-ID")}<br><br><br><b>Petugas Administrasi</b></div></div>
+        <script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
+      popup.document.close();
+    }
+
+    async function loadLaporanData() {
+      const tglMulai = document.getElementById("fltTglMulai").value;
+      const tglSelesai = document.getElementById("fltTglSelesai").value;
+      if (tglMulai && tglSelesai && tglMulai > tglSelesai) {
+        return showToast("Tanggal mulai tidak boleh melewati tanggal selesai.", "warning");
+      }
+
+      const btn = document.getElementById("btnFilterLaporan");
+      const labelAwal = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = "Memuat...";
+
+      try {
+        const res = await apiCall("getLaporan", { filter: { tglMulai, tglSelesai } });
+        if (res && res.status === "success") {
+          dataLaporanAktif = res;
+          renderTabelLaporan(res.masuk || [], res.keluar || []);
+        } else {
+          showToast((res && res.message) || "Laporan gagal dimuat.", "error");
+        }
+      } catch (err) {
+        showToast("Gagal memuat laporan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = labelAwal;
+      }
+    }
+
+    function resetFilterLaporan() {
+      document.getElementById("fltTglMulai").value = "";
+      document.getElementById("fltTglSelesai").value = "";
+      loadLaporanData();
+    }
+
+    function renderTabelLaporan(masuk, keluar) {
+      let totMasuk = 0;
+      let totKeluar = 0;
+
+      document.getElementById("tbodyMasukLaporan").innerHTML = masuk.map(m => {
+        totMasuk += Number(m.Nominal) || 0;
+        const tgl = new Date(m.Tanggal).toLocaleDateString("id-ID");
+        return `<tr>
+          <td class="p-2 font-semibold text-slate-600">${teksAmanSIMAKOM(m.ID_Trx)}</td>
+          <td class="p-2">${tgl}</td>
+          <td class="p-2">${teksAmanSIMAKOM(m.NISN)}</td>
+          <td class="p-2 font-bold">${teksAmanSIMAKOM(m.Nama)}</td>
+          <td class="p-2">${teksAmanSIMAKOM(m.Kelas)}</td>
+          <td class="p-2">${teksAmanSIMAKOM(m.Jenis_Pembayaran || "-")}</td>
+          <td class="p-2">${teksAmanSIMAKOM(m.Keterangan || "-")}</td>
+          <td class="p-2">${teksAmanSIMAKOM(m.Bulan_Dibayar || "-")}</td>
+          <td class="p-2 text-right font-semibold">${rupiahSIMAKOM(m.Nominal)}</td>
+        </tr>`;
+      }).join("") || '<tr><td colspan="9" class="p-4 text-center text-slate-400">Tidak ada transaksi masuk pada periode ini.</td></tr>';
+      document.getElementById("lblTotalMasukLaporan").innerText = rupiahSIMAKOM(totMasuk);
+
+      document.getElementById("tbodyKeluarLaporan").innerHTML = keluar.map(k => {
+        const nominal = Number(k["Jumlah_Uang (Rp)"]) || 0;
+        totKeluar += nominal;
+        const tgl = new Date(k.Tanggal).toLocaleDateString("id-ID");
+        return `<tr>
+          <td class="p-2 font-semibold text-slate-600">${teksAmanSIMAKOM(k.ID_Trx)}</td>
+          <td class="p-2">${tgl}</td>
+          <td class="p-2 font-bold">${teksAmanSIMAKOM(k.Keperluan)}</td>
+          <td class="p-2">${teksAmanSIMAKOM(k.Rincian)}</td>
+          <td class="p-2">${teksAmanSIMAKOM(k.Penerima)}</td>
+          <td class="p-2 text-right font-semibold">${rupiahSIMAKOM(nominal)}</td>
+        </tr>`;
+      }).join("") || '<tr><td colspan="6" class="p-4 text-center text-slate-400">Tidak ada transaksi keluar pada periode ini.</td></tr>';
+      document.getElementById("lblTotalKeluarLaporan").innerText = rupiahSIMAKOM(totKeluar);
+    }
+
+    function exportLaporanExcel() {
+      if (!dataLaporanAktif.masuk.length && !dataLaporanAktif.keluar.length) {
+        return showToast("Tidak ada data untuk diexport!", "warning");
+      }
+      const wb = XLSX.utils.book_new();
+      if (dataLaporanAktif.masuk.length) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataLaporanAktif.masuk), "Pemasukan");
+      }
+      if (dataLaporanAktif.keluar.length) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataLaporanAktif.keluar), "Pengeluaran");
+      }
+      XLSX.writeFile(wb, `Laporan_Keuangan_Komite_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    function cetakLaporanPDF() {
+      const area = document.getElementById("areaCetakLaporan");
+      if (!area) return;
+      const profil = profilSekolahAktif || {};
+      const win = window.open("", "_blank", "height=700,width=900");
+      if (!win) return showToast("Pop-up cetak diblokir browser.", "warning");
+
+      win.document.open();
+      win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Laporan Keuangan Komite</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 24px; color: #1e293b; }
+          h1 { text-align: center; font-size: 18px; margin:0 0 4px; text-transform:uppercase; }
+          h2 { text-align:center; font-size:14px; margin:12px 0; }
+          .text-center { text-align: center; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+          th, td { border: 1px solid #cbd5e1; padding: 7px; font-size: 11px; }
+          th { background: #e2e8f0; }
+        </style></head><body>
+        <div class="text-center">
+          <h1>${teksAmanSIMAKOM(profil.namaSekolah || "LAPORAN KEUANGAN KOMITE SEKOLAH")}</h1>
+          <p>NPSN: ${teksAmanSIMAKOM(profil.npsn || "-")} • ${teksAmanSIMAKOM(profil.alamatSekolah || "")}</p>
+          <h2>LAPORAN KEUANGAN KOMITE SEKOLAH</h2>
+          <p>Dicetak tanggal: ${new Date().toLocaleDateString("id-ID")}</p>
+        </div>
+        ${area.innerHTML}
+        <script>window.onload=function(){window.focus();window.print();};<\/script>
+      </body></html>`);
+      win.document.close();
+    }
+
+    // ============================================================
+    // CETAK KARTU PELAJAR (QR CODE LOKAL INSTAN)
+    // ============================================================
+    async function loadCetakKartuPelajar() {
+      try {
+        const res = await apiCall("getAllSiswa");
+        if (res.status !== "success") return;
+        const container = document.getElementById("containerKartuPelajar");
+        const namaSekolah = teksAmanSIMAKOM((profilSekolahAktif && profilSekolahAktif.namaSekolah) || "NAMA SEKOLAH");
+
+        container.innerHTML = (res.data || []).map(s => {
+          const nisn = teksAmanSIMAKOM(s.NISN || "");
+          return `
+            <div class="kartu-pelajar bg-white border-2 border-slate-300 rounded-xl p-4 shadow-sm flex flex-col justify-between relative overflow-hidden h-48 w-full">
+              <div class="flex items-center justify-between border-b pb-2">
+                <div>
+                  <h4 class="font-bold text-xs text-blue-800 leading-tight">${namaSekolah}</h4>
+                  <p class="text-[9px] text-slate-500">Kartu Administrasi Komite</p>
+                </div>
+                <div class="w-7 h-7 bg-blue-600 text-white rounded flex items-center justify-center font-bold text-[10px]">KS</div>
+              </div>
+              <div class="flex items-center gap-3 my-2">
+                <div class="w-24 h-24 bg-white border rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 p-1">
+                  <canvas data-qr-nisn="${nisn}" class="w-full h-full"></canvas>
+                </div>
+                <div class="overflow-hidden text-xs space-y-0.5">
+                  <p class="font-bold text-slate-800 truncate">${teksAmanSIMAKOM(s.Nama || "")}</p>
+                  <p class="text-[11px] text-slate-600">NISN: <span class="font-semibold">${nisn}</span></p>
+                  <p class="text-[11px] text-slate-600">Kelas: <span class="font-semibold">${teksAmanSIMAKOM(s.Kelas || "")}</span> (Absen ${teksAmanSIMAKOM(s.No_Absen || "-")})</p>
+                  <p class="text-[10px] text-slate-400 truncate">Ortu: ${teksAmanSIMAKOM(s.Nama_Orang_Tua || "-")}</p>
+                </div>
+              </div>
+              <div class="text-[8px] text-slate-400 text-right border-t pt-1">Dicetak dari SIMAKOM</div>
+            </div>`;
+        }).join("");
+
+        renderSemuaCanvasQR(container);
+      } catch (err) {
+        showToast("Gagal memuat kartu pelajar: " + err.message, "error");
+      }
+    }
+
+    // ============================================================
+    // KWITANSI
+    // ============================================================
+    function openKwitansiModal(d) {
+      document.getElementById("kwtId").innerText = d.idTrx || "-";
+      document.getElementById("kwtTanggal").innerText = d.tanggal || "-";
+      document.getElementById("kwtNama").innerText = `${d.nisn} - ${d.nama}`;
+      document.getElementById("kwtKelas").innerText = d.kelas || "-";
+      document.getElementById("kwtJenis").innerText = d.jenisPembayaran || "-";
+      document.getElementById("kwtKeterangan").innerText = d.keterangan || "-";
+      document.getElementById("kwtKeteranganRow").classList.toggle("hidden", !d.keterangan);
+      document.getElementById("kwtBulan").innerText = d.bulanDibayar || "-";
+      document.getElementById("kwtNominal").innerText = rupiahSIMAKOM(d.nominal);
+      document.getElementById("kwtPetugas").innerText = d.petugas || "-";
+      document.getElementById("kwtNamaSekolah").innerText = (profilSekolahAktif && profilSekolahAktif.namaSekolah) || "Profil Sekolah";
+      document.getElementById("kwitansiModal").classList.remove("hidden");
+    }
+
+    function closeKwitansiModal() {
+      document.getElementById("kwitansiModal").classList.add("hidden");
+    }
+
+    function printKwitansi() {
+      const popup = window.open("", "_blank", "width=800,height=700");
+      if (!popup) return showToast("Pop-up cetak diblokir browser.", "warning");
+      const fields = {
+        id: document.getElementById("kwtId").innerText,
+        tanggal: document.getElementById("kwtTanggal").innerText,
+        nama: document.getElementById("kwtNama").innerText,
+        kelas: document.getElementById("kwtKelas").innerText,
+        jenis: document.getElementById("kwtJenis").innerText,
+        keterangan: document.getElementById("kwtKeterangan").innerText,
+        bulan: document.getElementById("kwtBulan").innerText,
+        nominal: document.getElementById("kwtNominal").innerText,
+        petugas: document.getElementById("kwtPetugas").innerText
+      };
+      const ketRow = fields.keterangan && fields.keterangan !== "-"
+        ? `<div class="row"><span>Keterangan</span><b>${teksAmanSIMAKOM(fields.keterangan)}</b></div>` : "";
+
+      popup.document.open();
+      popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kwitansi ${teksAmanSIMAKOM(fields.id)}</title>
+        <style>
+          @page { size: A5 portrait; margin: 12mm; }
+          body { font-family: Arial, sans-serif; color:#1e293b; padding:10px; }
+          .receipt { max-width:620px; margin:0 auto; border:1px solid #94a3b8; padding:24px; }
+          h2 { text-align:center; font-size:18px; margin:0 0 5px; }
+          .school { text-align:center; font-size:12px; margin:0 0 18px; padding-bottom:12px; border-bottom:2px solid #334155; }
+          .row { display:flex; justify-content:space-between; gap:18px; padding:8px 0; border-bottom:1px dotted #cbd5e1; font-size:13px; }
+          .amount { font-size:17px; font-weight:bold; border-top:2px solid #334155; margin-top:10px; padding-top:12px; }
+          .sign { margin-top:38px; display:flex; justify-content:flex-end; text-align:center; font-size:12px; }
+          .sign div { min-width:170px; }
+        </style></head><body><div class="receipt">
+          <h2>KWITANSI PEMBAYARAN ADMINISTRASI KOMITE</h2>
+          <p class="school">${teksAmanSIMAKOM((profilSekolahAktif && profilSekolahAktif.namaSekolah) || "Profil Sekolah")}<br>NPSN: ${teksAmanSIMAKOM((profilSekolahAktif && profilSekolahAktif.npsn) || "-")}<br>${teksAmanSIMAKOM((profilSekolahAktif && profilSekolahAktif.alamatSekolah) || "")}</p>
+          <div class="row"><span>No. Kwitansi</span><b>${teksAmanSIMAKOM(fields.id)}</b></div>
+          <div class="row"><span>Tanggal</span><b>${teksAmanSIMAKOM(fields.tanggal)}</b></div>
+          <div class="row"><span>NISN / Nama</span><b>${teksAmanSIMAKOM(fields.nama)}</b></div>
+          <div class="row"><span>Kelas / Absen</span><b>${teksAmanSIMAKOM(fields.kelas)}</b></div>
+          <div class="row"><span>Jenis Pembayaran</span><b>${teksAmanSIMAKOM(fields.jenis)}</b></div>
+          ${ketRow}
+          <div class="row"><span>Bulan Dibayar</span><b>${teksAmanSIMAKOM(fields.bulan)}</b></div>
+          <div class="row amount"><span>Jumlah Dibayar</span><b>${teksAmanSIMAKOM(fields.nominal)}</b></div>
+          <div class="sign"><div>Petugas,<br><br><br><b>${teksAmanSIMAKOM(fields.petugas)}</b></div></div>
+        </div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
+      popup.document.close();
+    }
+  </script>
 </body>
 </html>
