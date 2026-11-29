@@ -2270,6 +2270,60 @@
         </div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
       popup.document.close();
     }
+    function buatUrlQrFallback_(nisn, qrSheetUrl) {
+  if (qrSheetUrl && String(qrSheetUrl).trim().startsWith("http")) {
+    return String(qrSheetUrl).trim();
+  }
+  const clean = String(nisn || "").replace(/\D/g, "").slice(0, 10);
+  return clean
+    ? "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=" + encodeURIComponent(clean)
+    : "";
+}
+
+function renderSemuaQrCodeJs(container, daftarSiswa = []) {
+  if (!container) return;
+
+  const mapQrUrl = {};
+  (daftarSiswa || []).forEach(s => {
+    const clean = String(s.NISN || "").replace(/\D/g, "").slice(0, 10);
+    if (clean && s.QR_Code_URL) mapQrUrl[clean] = s.QR_Code_URL;
+  });
+
+  const nodes = container.querySelectorAll("[data-qr-nisn]");
+  nodes.forEach(el => {
+    const nisn = String(el.getAttribute("data-qr-nisn") || "").replace(/\D/g, "").slice(0, 10);
+    el.innerHTML = "";
+    if (!nisn) return;
+
+    const size = Math.max(48, Math.min(el.clientWidth || 72, el.clientHeight || 72));
+
+    if (typeof QRCode === "function") {
+      try {
+        new QRCode(el, {
+          text: nisn,
+          width: size,
+          height: size,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+        return;
+      } catch (err) {
+        console.warn("qrcodejs gagal merender NISN:", nisn, err);
+      }
+    }
+
+    // Fallback bila CDN qrcodejs tidak tersedia
+    const fallbackUrl = buatUrlQrFallback_(nisn, mapQrUrl[nisn]);
+    if (fallbackUrl) {
+      const img = document.createElement("img");
+      img.src = fallbackUrl;
+      img.alt = "QR " + nisn;
+      img.className = "w-full h-full object-contain";
+      el.appendChild(img);
+    }
+  });
+}
   </script>
 </body>
 </html>
