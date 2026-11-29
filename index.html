@@ -1647,14 +1647,25 @@
     }
 
     function renderSemuaCanvasQR(container) {
-      if (typeof QRCode === "undefined") return;
-      container.querySelectorAll("canvas[data-qr-nisn]").forEach(canvas => {
-        const nisn = canvas.getAttribute("data-qr-nisn");
-        if (nisn) {
-          QRCode.toCanvas(canvas, nisn, { width: 120, margin: 1 }, function() {});
-        }
-      });
-    }
+  if (!container) return;
+  const canvases = container.querySelectorAll("canvas[data-qr-nisn]");
+  if (!canvases.length) return;
+
+  if (typeof QRCode === "undefined" || typeof QRCode.toCanvas !== "function") {
+    showToast("Library QRCode belum termuat. Periksa koneksi ke cdnjs/jsdelivr.", "warning", 4000);
+    return;
+  }
+
+  canvases.forEach(canvas => {
+    const nisn = String(canvas.getAttribute("data-qr-nisn") || "").replace(/\D/g, "").slice(0, 10);
+    if (!nisn) return;
+    QRCode.toCanvas(canvas, nisn, { width: 120, margin: 1 }, function(err) {
+      if (err) {
+        console.error("Gagal render QR NISN:", nisn, err);
+      }
+    });
+  });
+}
 
     function openModalSiswa(nisnEdit = null) {
       const modal = document.getElementById("modalSiswa");
